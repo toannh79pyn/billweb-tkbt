@@ -9,7 +9,7 @@
 <script>
 /* V1.6 — Khi mở từ trang tĩnh (không phải script.google.com), giả lập google.script.run bằng fetch tới API.
    credentials:'omit' => không gửi cookie Google => không dính lỗi nhiều tài khoản. */
-var WEB_VER='V1.9.1';
+var WEB_VER='V1.9.2';
 var API_RETRY={getReport:1,getDetail:1,getPhotoBoard:1,getPhoto:1,adminListUsers:1,adminLog:1};
 var API_URL='https://script.google.com/macros/s/AKfycbx6UBTG9PA8eRusWjrglhudlh9ejy02jBnatXJNo_ySonm4pUUQ8Cz9zGv0h_Zp9bl9/exec';
 (function(){
@@ -167,7 +167,7 @@ tr.sum td.t{white-space:normal!important;min-width:120px;max-width:200px;line-he
 .xsc .bt:hover{background:rgba(255,255,255,.14);border-color:var(--c)}
 .xsc .bt .no{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;background:var(--c);color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.12)}
 .xsc .bt .tx{min-width:0}.xsc .bt b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.xsc .bt small{display:block;font-size:10px;opacity:.7}
-.xsc .bt.on{background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 70%,#000));border-color:transparent;box-shadow:0 8px 20px -8px var(--c),0 0 0 2px #fff inset;transform:translateY(-2px)}
+.xsc .bt.on{background:linear-gradient(135deg,var(--c),var(--c2,var(--c)));border-color:transparent;box-shadow:0 8px 20px -8px var(--c),0 0 0 2px #fff inset;transform:translateY(-2px)}
 .xsc .bt.on .no{background:#fff;color:var(--c)}
 .xsc .ck{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#12a150;color:#fff;font-style:normal;font-size:11px;font-weight:900;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.3);animation:ckpop .35s ease}
 .xsc .busy .ck{background:#fff;border:3px solid #f3701f;border-top-color:transparent;animation:spin .7s linear infinite;width:18px;height:18px}
@@ -714,7 +714,7 @@ function exportPhotoReport(){if(!window.html2canvas){alert('Chưa tải được
      '<div class="gr">'+part.map(function(r){return '<div class="cd '+(r.n?'':'no')+'"><b>'+esc(r.hd)+'</b> · KTV '+esc(r.collector)+(r.lateDays>0?' · <span style="color:#d32f2f">Trễ '+r.lateDays+'N</span>':'')+(r.khoaStr?' · <span style="color:#d32f2f">Khóa '+esc(r.khoaStr)+'</span>':'')+'<br>'+esc(r.ten)+' · '+f0(r.tien)+'đ'+(r.n?' · chụp '+esc(r.photos[r.n-1].at):'')+
       noteHtml(r,PBF.nm==='full')+'<div class="tt">'+(r.n?r.photos.slice(-1).map(function(ph){return TH[ph.id]?'<img src="'+TH[ph.id]+'">':'<span>Lỗi tải</span>'}).join(''):'<span>CHƯA CÓ<br>ẢNH</span>')+'</div></div>'}).join('')+'</div>';
     document.body.appendChild(w);var hgt=w.scrollHeight;
-    html2canvas(w,{scale:1.6,backgroundColor:'#f3f5f9',width:1500,height:hgt,windowWidth:1500,scrollX:0,scrollY:-window.scrollY,logging:false}).then(function(c){w.remove();out.push(c.toDataURL('image/png'));page(p+1)}).catch(function(e){w.remove();busy(false);alert('Lỗi xuất ảnh: '+e)})})(0)}}
+    h2c(w,{scale:1.6,backgroundColor:'#f3f5f9',width:1500,height:hgt,windowWidth:1500,scrollX:0,scrollY:-window.scrollY,logging:false}).then(function(c){w.remove();out.push(c.toDataURL('image/png'));page(p+1)}).catch(function(e){w.remove();busy(false);alert('Lỗi xuất ảnh: '+e)})})(0)}}
 function viewPhoto(id,hd){call('getPhoto',[TOKEN,id,false],function(x){if(!x.ok){alert(x.msg);return}imgs.innerHTML='';imgel.style.display='';imgdl.style.display='';imgel.src=x.data;imgdl.href=x.data;imgdl.download=hd+'_'+id+'.jpg';imgv.style.display='flex'})}
 function openUp(hd,rmRow){UPH=rmRow||PB.rows.filter(function(r){return r.hd===hd})[0];if(!UPH)return;var MX=UPH.max||PB.maxPerHd;try{uphd.value=''}catch(e){}UPQ=[];upv.innerHTML='';uperr.textContent='';try{upbar.classList.remove('on');upbari.style.width='0'}catch(e){}upnote.value='';upf.value='';upf2.value='';
   upinfo.innerHTML='<b>'+esc(UPH.hd)+'</b> · '+esc(UPH.ten)+' · KTV '+esc(UPH.collector)+'<br>Chụp tại nhà KH (cổng/nhà/giấy báo). Ảnh tự ghi HĐ, KTV, ngày giờ và tọa độ lên góc ảnh.'+(UPH.kind==='RM'?'<br><b style="color:var(--navy)">Ảnh OS giữ chân RM</b> — chụp cổng/nhà KH, biên bản hoặc thiết bị.':'')+(UPH.n?'<br><b style="color:var(--amber)">HĐ đã có '+UPH.n+' ảnh. Mỗi HĐ giữ '+MX+' ảnh mới nhất: up thêm sẽ thay ảnh cũ nhất.</b>':'')+'';
@@ -738,12 +738,24 @@ function upSend(){if(!UPQ.length){uperr.textContent='Chưa chọn ảnh';return}
      .uploadPhoto(TOKEN,UPH.hd,d[0],d[1],{lat:UPGEO.lat,lng:UPGEO.lng,acc:UPGEO.acc,note:(lib?'[Thư viện, file '+lms+'] ':'')+upnote.value,kind:UPH.kind||'BILL'})}).catch(function(){uperr.textContent='Không đọc được file ảnh';upgo.disabled=false})})()}
 function upProg(done,total,p,txt){var b=document.getElementById('upbar');if(!b)return;b.classList.add('on');var v=Math.round(100*(done+(p||0))/Math.max(1,total));document.getElementById('upbari').style.width=v+'%';document.getElementById('upbart').textContent=v+'% · '+txt}
 function delPhoto(id){if(!confirm('Xóa ảnh này?'))return;call('deletePhoto',[TOKEN,id],function(x){if(!x.ok){alert(x.msg);return}upm.style.display='none';if(UPH&&UPH.kind==='RM'){var k=UPH.hd;RMD=null;loadRm(function(){render();rmOpen(k)})}else{PB=null;renderPhoto()}})}
+/* V1.9.2 — Xuất ảnh an toàn: html2canvas 1.4.1 không đọc được màu kiểu color()/color-mix()/oklch()/lab() (Safari/Chrome mới trả về) → làm sạch trên bản sao; ảnh luôn xuất theo giao diện Ban ngày cho dễ in/gửi */
+var BADC=/(color\(|color-mix|oklch|oklab|lab\(|lch\()/i;
+var CPROPS=['color','backgroundColor','borderTopColor','borderRightColor','borderBottomColor','borderLeftColor','outlineColor','textDecorationColor','columnRuleColor','caretColor','fill','stroke'];
+function cleanClone(doc){try{doc.body.classList.remove('night');doc.body.classList.remove('dark');
+  [].forEach.call(doc.querySelectorAll('#xvbar,.xsc,#net,#xpbar,#xnet,#xsr,.xbar'),function(e){e.remove()});
+  var win=doc.defaultView,all=doc.querySelectorAll('#exp *, #exp, #xp *, #xp, #xpr *, #xpr');
+  [].forEach.call(all,function(el){var cs=win.getComputedStyle(el);
+    CPROPS.forEach(function(p){var v=cs[p];if(v&&BADC.test(v))el.style[p]=p==='color'||p==='fill'?'#1d3557':p==='backgroundColor'?'transparent':'#dfe5ee'});
+    if(BADC.test(cs.backgroundImage))el.style.backgroundImage='none';if(BADC.test(cs.boxShadow))el.style.boxShadow='none';if(BADC.test(cs.textShadow))el.style.textShadow='none';
+    if(cs.backdropFilter&&cs.backdropFilter!=='none')el.style.backdropFilter='none';if(cs.webkitBackdropFilter&&cs.webkitBackdropFilter!=='none')el.style.webkitBackdropFilter='none'})}catch(e){}}
+function h2c(el,o){o.onclone=function(doc){cleanClone(doc)};o.ignoreElements=function(n){return n.id==='net'||n.id==='xpbar'||n.id==='xnet'||n.id==='xsr'};
+  return html2canvas(el,o)}
 function exportImg(){if(!window.html2canvas){alert('Chưa tải được công cụ xuất ảnh. Kiểm tra mạng rồi tải lại trang (F5).');return}
   busy(true);var tab=((nav.querySelector('.xleaf.on span:nth-child(2)')||{}).textContent)||'';var w=document.createElement('div');w.id='exp';
   w.innerHTML='<div class="exh"><b>PHÒNG TKBT · FPT TELECOM PHÚ YÊN — '+esc(tab.toUpperCase())+'</b><span>'+esc(hsub.textContent)+' · Xuất bởi '+esc(REP.user.u)+'</span></div>'+main.innerHTML;
   document.body.appendChild(w);var wd=1100;w.querySelectorAll('table').forEach(function(t){wd=Math.max(wd,t.scrollWidth+40)});w.style.width=wd+'px';
   var hgt=w.scrollHeight,sc=Math.min(2,Math.sqrt(15e6/(wd*hgt)));
-  html2canvas(w,{scale:sc,backgroundColor:'#f3f5f9',width:wd,height:hgt,windowWidth:wd,scrollX:0,scrollY:-window.scrollY,logging:false}).then(function(c){w.remove();busy(false);
+  h2c(w,{scale:sc,backgroundColor:'#f3f5f9',width:wd,height:hgt,windowWidth:wd,scrollX:0,scrollY:-window.scrollY,logging:false}).then(function(c){w.remove();busy(false);
     var url=c.toDataURL('image/png'),name='BILL_'+tab.replace(/[^\wÀ-ỹ]+/g,'_')+'_'+dd(0).replace('/','-')+'_'+new Date().toTimeString().slice(0,5).replace(':','h')+'.png';
     imgs.innerHTML='';imgel.style.display='';imgdl.style.display='';imgel.src=url;imgdl.href=url;imgdl.download=name;imgv.style.display='flex'}).catch(function(e){w.remove();busy(false);alert('Lỗi xuất ảnh: '+e)})}
 function closeM(){modal.style.display='none'}
@@ -985,6 +997,7 @@ function setView(v){if(v===VIEW&&!VBUSY){toast('Đang xem '+viewName(v));return}
   if(RMD)applyRmView();viewPill();refresh(false)}
 /* V1.8.1 — Thẻ chọn phạm vi ở đầu MỌI mục Bill & RM (chỉ CBQL/chủ web): bấm 1 thẻ = chỉ còn dữ liệu của thành viên thuộc Phòng/Bầy đó */
 var NOVBAR={dl:1,acc:1,rmcfg:1,_pw:1,_out:1,lgs:1},VBUSY=null;
+function shade(hx,f){var n=parseInt(hx.slice(1),16),r=(n>>16)*f|0,g=((n>>8)&255)*f|0,b=(n&255)*f|0;return '#'+((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1)}
 var BAYC={B1:'#13a89e',B2:'#2f6fe4',B3:'#f3701f',B4:'#7b4fd6',B5:'#12a150'};
 /* V1.8.2 — Nhãn "Tổng" theo đúng phạm vi đang xem (Toàn CN / Phòng / Bầy) ở mọi mục */
 function scView(){return REP?(REP.view||'ALL'):'ALL'}
@@ -998,7 +1011,7 @@ function viewBar(){var bays=(REP&&REP.bays||[]),busy=VBUSY;
   var seg=[['ALL','🏢','Toàn CN','Mọi phòng · mọi Bầy'],['TKBT1','①','TKBT1','Đội ToanNH31'],['TKBT2','②','TKBT2','Đội NhatNH2']].map(function(o){var on=o[0]===VIEW;
     return '<button class="sg'+(on?' on':'')+(on&&busy?' busy':'')+'" onclick="setView(\''+o[0]+'\')"><span class="ico">'+o[1]+'</span><span><b>'+o[2]+'</b><small>'+o[3]+'</small></span>'+(on?'<i class="ck">'+(busy?'':'✓')+'</i>':'')+'</button>'}).join('');
   var bt=bays.map(function(b){var on=b.key===VIEW,c=BAYC[b.key]||'#0b2a5b',nm=b.name.replace(/^Bầy \d+ · /,'');
-    return '<button class="bt'+(on?' on':'')+(on&&busy?' busy':'')+'" style="--c:'+c+'" onclick="setView(\''+b.key+'\')"><span class="no">'+b.key.replace('B','')+'</span><span class="tx"><b>'+esc(nm)+'</b><small>TB '+esc(b.leader||'—')+'</small></span>'+(on?'<i class="ck">'+(busy?'':'✓')+'</i>':'')+'</button>'}).join('');
+    return '<button class="bt'+(on?' on':'')+(on&&busy?' busy':'')+'" style="--c:'+c+';--c2:'+shade(c,.7)+'" onclick="setView(\''+b.key+'\')"><span class="no">'+b.key.replace('B','')+'</span><span class="tx"><b>'+esc(nm)+'</b><small>TB '+esc(b.leader||'—')+'</small></span>'+(on?'<i class="ck">'+(busy?'':'✓')+'</i>':'')+'</button>'}).join('');
   return '<div id="xvbar" class="xsc"><div class="hd"><span class="t">🎯 Phạm vi dữ liệu</span><span class="cur'+(busy?' busy':'')+'">'+(busy?'<i class="spin"></i>Đang tải '+esc(viewName(busy))+'…':'Đang xem: <b>'+esc(viewName(VIEW))+'</b>')+'</span></div>'+
    '<div class="row"><div class="seg">'+seg+'</div><div class="bays">'+bt+'</div></div></div>'}
 function xpbar(on){var e=document.getElementById('xpbar');if(!e){e=document.createElement('div');e.id='xpbar';document.body.appendChild(e)}e.className=on?'on':'done';if(!on)setTimeout(function(){e.className=''},500)}
@@ -1072,7 +1085,7 @@ function rmExport(){if(!window.html2canvas){alert('Chưa tải được công c�
      '<div class="gr">'+part.map(function(r){var res=r.result,ph=r.photos[r.n-1];return '<div class="cd '+(r.osState==='XONG'?'':'no')+'"><b>'+esc(r.shd)+'</b> · KTV '+esc(r.ktv||'—')+' · <span style="color:'+BKC[r.bucket]+'">'+BKN[r.bucket]+'</span><br>'+esc(r.ten)+' · '+esc(cut(r.nn,40))+
       '<div class="nt"><b>KQ OS:</b> '+(res?esc(RMD.status[res.st]||res.st)+' — '+esc(RMA.nm==='full'?res.note:cut(res.note,70)):'<span style="color:#d32f2f">chưa trả</span>')+'</div>'+
       '<div class="tt">'+(ph&&TH[ph.id]?'<img src="'+TH[ph.id]+'">':'<span>CHƯA CÓ<br>ẢNH</span>')+'</div></div>'}).join('')+'</div>';
-    document.body.appendChild(w);html2canvas(w,{scale:1.6,backgroundColor:'#f3f5f9',width:1500,height:w.scrollHeight,windowWidth:1500,scrollX:0,scrollY:-window.scrollY,logging:false}).then(function(c){w.remove();out.push(c.toDataURL('image/png'));page(p+1)}).catch(function(e){w.remove();busy(false);alert('Lỗi xuất ảnh: '+e)})})(0)}}
+    document.body.appendChild(w);h2c(w,{scale:1.6,backgroundColor:'#f3f5f9',width:1500,height:w.scrollHeight,windowWidth:1500,scrollX:0,scrollY:-window.scrollY,logging:false}).then(function(c){w.remove();out.push(c.toDataURL('image/png'));page(p+1)}).catch(function(e){w.remove();busy(false);alert('Lỗi xuất ảnh: '+e)})})(0)}}
 
 /* ===================== V1.8: CẤU HÌNH 2 NGUỒN DỮ LIỆU (chủ web) ===================== */
 function srcCard(t,x,kind){var tm=REP.today;return '<div class="xcard"><h3>'+t+'</h3><div class="xrow"><div class="k">File đang dùng</div><div class="v">'+(x.err?'<span class="r">'+esc(x.err)+'</span>':esc(x.title))+'</div><div class="k">ID</div><div class="v" style="font-size:12px;word-break:break-all">'+esc(x.id)+(x.isDefault?' (mặc định)':'')+'</div><div class="k">Kỳ</div><div class="v">'+esc(x.month||'—')+'</div>'+(x.prevSheet?'<div class="k">Sheet tháng trước</div><div class="v">'+esc(x.prevSheet)+'</div>':'')+'</div>'+
