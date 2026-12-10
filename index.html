@@ -9,7 +9,7 @@
 <script>
 /* V1.6 — Khi mở từ trang tĩnh (không phải script.google.com), giả lập google.script.run bằng fetch tới API.
    credentials:'omit' => không gửi cookie Google => không dính lỗi nhiều tài khoản. */
-var WEB_VER='V1.9.2';
+var WEB_VER='V1.9.3';
 var API_RETRY={getReport:1,getDetail:1,getPhotoBoard:1,getPhoto:1,adminListUsers:1,adminLog:1};
 var API_URL='https://script.google.com/macros/s/AKfycbx6UBTG9PA8eRusWjrglhudlh9ejy02jBnatXJNo_ySonm4pUUQ8Cz9zGv0h_Zp9bl9/exec';
 (function(){
@@ -748,8 +748,17 @@ function cleanClone(doc){try{doc.body.classList.remove('night');doc.body.classLi
     CPROPS.forEach(function(p){var v=cs[p];if(v&&BADC.test(v))el.style[p]=p==='color'||p==='fill'?'#1d3557':p==='backgroundColor'?'transparent':'#dfe5ee'});
     if(BADC.test(cs.backgroundImage))el.style.backgroundImage='none';if(BADC.test(cs.boxShadow))el.style.boxShadow='none';if(BADC.test(cs.textShadow))el.style.textShadow='none';
     if(cs.backdropFilter&&cs.backdropFilter!=='none')el.style.backdropFilter='none';if(cs.webkitBackdropFilter&&cs.webkitBackdropFilter!=='none')el.style.webkitBackdropFilter='none'})}catch(e){}}
+/* Đổi mọi màu kiểu mới về rgba() mà html2canvas hiểu: color(srgb …), color(display-p3 …), oklch/oklab/lab/lch/color-mix (xấp xỉ) */
+function fixCol(v){if(typeof v!=='string'||!BADC.test(v))return v;
+  var n=function(x){x=String(x);if(x==='none')return 0;return /%$/.test(x)?parseFloat(x)/100:parseFloat(x)};
+  v=v.replace(/color\(\s*([a-z0-9-]+)\s+([-\d.e%a-z]+)\s+([-\d.e%a-z]+)\s+([-\d.e%a-z]+)(?:\s*\/\s*([-\d.e%a-z]+))?\s*\)/gi,function(m,sp,r,g,b,a){
+    var c=function(x){return Math.max(0,Math.min(255,Math.round(n(x)*255)))};return 'rgba('+c(r)+','+c(g)+','+c(b)+','+(a===undefined?1:Math.max(0,Math.min(1,n(a))))+')'});
+  var guard=0;while(BADC.test(v)&&guard++<20)v=v.replace(/(color-mix|oklch|oklab|lab|lch|color)\((?:[^()]|\([^()]*\))*\)/i,'rgba(120,130,150,1)');
+  return v}
 function h2c(el,o){o.onclone=function(doc){cleanClone(doc)};o.ignoreElements=function(n){return n.id==='net'||n.id==='xpbar'||n.id==='xnet'||n.id==='xsr'};
-  return html2canvas(el,o)}
+  var G=window.getComputedStyle,P=function(cs){return new Proxy(cs,{get:function(t,k){var v=t[k];if(typeof v==='function')return k==='getPropertyValue'?function(x){return fixCol(t.getPropertyValue(x))}:v.bind(t);return fixCol(v)}})};
+  window.getComputedStyle=function(e,p){return P(G.call(window,e,p))};var done=function(){window.getComputedStyle=G};
+  try{return html2canvas(el,o).then(function(c){done();return c},function(e){done();throw e})}catch(e){done();throw e}}
 function exportImg(){if(!window.html2canvas){alert('Chưa tải được công cụ xuất ảnh. Kiểm tra mạng rồi tải lại trang (F5).');return}
   busy(true);var tab=((nav.querySelector('.xleaf.on span:nth-child(2)')||{}).textContent)||'';var w=document.createElement('div');w.id='exp';
   w.innerHTML='<div class="exh"><b>PHÒNG TKBT · FPT TELECOM PHÚ YÊN — '+esc(tab.toUpperCase())+'</b><span>'+esc(hsub.textContent)+' · Xuất bởi '+esc(REP.user.u)+'</span></div>'+main.innerHTML;
