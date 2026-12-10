@@ -9,7 +9,7 @@
 <script>
 /* V1.6 — Khi mở từ trang tĩnh (không phải script.google.com), giả lập google.script.run bằng fetch tới API.
    credentials:'omit' => không gửi cookie Google => không dính lỗi nhiều tài khoản. */
-var WEB_VER='V1.9.3';
+var WEB_VER='V1.9.4';
 var API_RETRY={getReport:1,getDetail:1,getPhotoBoard:1,getPhoto:1,adminListUsers:1,adminLog:1};
 var API_URL='https://script.google.com/macros/s/AKfycbx6UBTG9PA8eRusWjrglhudlh9ejy02jBnatXJNo_ySonm4pUUQ8Cz9zGv0h_Zp9bl9/exec';
 (function(){
@@ -532,7 +532,7 @@ function isOwner(){return REP&&REP.user.role==='OWNER'}
 function navTree(){var A=isAdmin(),F=isFull(),O=isOwner(),me=REP.user.scope;
   var bill=A?[['fc','📈 Dự báo cuối tháng'],['tong','Tổng quan Bill'],['ktv','Tiến độ KTV'],['nhac','Nhắc lịch T+1/2/5 & trễ'],['bay','Theo Bầy'],['khoa','KH bị khóa cước'],['up','📷 Up ảnh onsite'],['xanh','Báo cáo ảnh onsite'],['ttol','Chuyển dịch TTOL']]
    :[['toi','Bill của tôi'],['fc','📈 Dự báo cuối tháng'],['up','📷 Up ảnh onsite'],['xanh','Ảnh của tôi'],['khoa','KH bị khóa của tôi'],['ktv','Xếp hạng KTV'],['ttol','TTOL của tôi']];
-  var rm=[['rm','Tổng quan RM'],['rmds','Phễu & danh sách KH'],['rmos',A?'Phân công & OS':'Việc OS của tôi'],['rmup','📷 Up ảnh & kết quả OS'],['rmanh','Báo cáo OS có ảnh']].concat(A?[['rmbay','Theo Bầy & KTV'],['rmcl','Phân tích nguyên nhân']]:[]);
+  var rm=[['rm','Tổng quan RM'],['rmds','Phễu & danh sách KH'],['rmos',A?'Phân công & OS':'Việc OS của tôi'],['rmup','📷 Up ảnh & kết quả OS'],['rmanh','Báo cáo OS có ảnh'],['rmktv',A?'📊 RM theo khu vực KTV & mục tiêu':'📊 RM khu vực của tôi']].concat(A?[['rmbay','Theo Bầy & KTV'],['rmcl','Phân tích nguyên nhân']]:[]);
   var sys=(F?[['lgs','📲 Số KTV đăng nhập'],['dl','Chất lượng dữ liệu Bill']]:[]).concat(O?[['acc','Tài khoản'],['rmcfg','Cấu hình nguồn dữ liệu']]:[]).concat([['_pw','Đổi mật khẩu'],['_out','Đăng xuất']]);
   return [['','home','🏠','Tổng quan',[['my',A&&!isDv()?'⚡ Việc hôm nay ('+(isFull()?'phạm vi':'của Bầy/Phòng')+')':'⚡ Việc của tôi hôm nay'],['home','Tổng quan điều hành']]],['bill','','💳','Thu Bill',bill],['rmf','','🛡️','Giữ chân RM',rm],['sys','','⚙️','Hệ thống',sys]]}
 var NAVOPEN={};
@@ -869,7 +869,7 @@ function rmGoKtv(k,b){RMF.k=k;RMF.bay='';RMF.ky='all';RMF.q='';rmGoBucket(b||'al
 function rmBayName(k){var b=(RMD.byBay||[]).filter(function(x){return x.key===k})[0];return b?b.name:k}
 
 /* ---------- MIỀN RM ---------- */
-function renderRm(){if(!RMD){rmWait();return}if(RMD.err&&TAB!=='rmcfg'){main.innerHTML=rmErr();return}if(TAB==='rmup'){renderRmUp();return}if(TAB==='rmanh'){renderRmAnh();return}
+function renderRm(){if(!RMD){rmWait();return}if(RMD.err&&TAB!=='rmcfg'){main.innerHTML=rmErr();return}if(TAB==='rmktv'){renderRmKtv();return}if(TAB==='rmup'){renderRmUp();return}if(TAB==='rmanh'){renderRmAnh();return}
   var h='',a=RMD.agg;
   var scope='<div class="xscope"><span style="opacity:.7">Phạm vi:</span> '+esc(RMD.scopeLabel)+'</div>';
   if(TAB==='rm'){var ket=a.ketThuc||0,tot=a.phatSinh||0;
@@ -1475,6 +1475,91 @@ function inspoHtml(){if(!REP)return '';var x=dailyInspo(REP.user.u,REP.user.role
   return '<div class="insp"><div class="iq"><span class="qm">“</span>'+esc(x.q)+'<span class="qa">— '+esc(x.a)+'</span></div><div class="iw">✨ '+esc(x.w)+'</div></div>'}
 function greetBar(){if(!REP)return '';var h=new Date().getHours(),hi=h<11?'Chào buổi sáng':h<14?'Chào buổi trưa':h<18?'Chào buổi chiều':'Chào buổi tối';
   return '<div class="myhero mini"><div class="tx"><div class="hi">'+hi+', <b>'+esc(REP.user.u)+'</b> 👋</div>'+inspoHtml()+'</div></div>'}
+
+/* ===================== V1.9.4 — RM THEO KHU VỰC KTV + MỤC TIÊU RM ===================== */
+/* Định nghĩa:
+   RM thực tế = Chờ thanh lý + Đã khóa TL (KH đã/không giữ được) · Nguy cơ RM tối đa = RM thực tế + Đang xử lý (nếu không giữ được ai)
+   Giữ chân = Dùng tiếp / Phát sinh · Cần giữ thêm = ⌈Mục tiêu giữ chân × Phát sinh⌉ − Dùng tiếp
+   RM/TB = RM thực tế / Số thuê bao quản lý (nếu Trưởng Bầy/DVKH nhập số TB) */
+var RKS=null;
+function rmT(){return (RMD&&RMD.targets)||{BAY:{},KTV:{}}}
+function rkCalc(a,tg,bt){var ps=a.phatSinh||0,rm=(a.choThanhLy||0)+(a.daKhoa||0),mx=rm+(a.dangXuLy||0),g=ps?100*a.dungTiep/ps:null,best=ps?100*(a.dungTiep+a.dangXuLy)/ps:null;
+  var goal=bt&&bt.giu!=null?bt.giu:null,need=goal!=null&&ps?Math.max(0,Math.ceil(goal*ps/100)-a.dungTiep):null;
+  var tran=tg&&tg.tran!=null?tg.tran:null,soTb=tg&&tg.soTb!=null?tg.soTb:null,rmPct=soTb?100*rm/soTb:null,mxPct=soTb?100*mx/soTb:null,goalPct=bt&&bt.rmPct!=null?bt.rmPct:null;
+  var st='na',why='Chưa có mục tiêu';
+  if(tran!=null){if(rm>tran){st='bad';why='Vượt trần '+(rm-tran)+' KH'}else if(mx>tran){st='warn';why='Nguy cơ vượt trần nếu mất thêm '+(tran-rm+1)+' KH'}else{st='ok';why='Trong trần RM'}}
+  else if(soTb&&goalPct!=null){if(rmPct>goalPct){st='bad';why='RM/TB vượt mục tiêu'}else if(mxPct>goalPct){st='warn';why='Có thể vượt nếu ĐXL mất'}else{st='ok';why='RM/TB trong mục tiêu'}}
+  else if(goal!=null&&ps){if(g>=goal){st='ok';why='Đạt mục tiêu giữ chân'}else if(best<goal){st='bad';why='Không thể đạt dù giữ hết ĐXL'}else{st='warn';why='Cần giữ thêm '+need+' KH'}}
+  return {ps:ps,rm:rm,mx:mx,g:g,best:best,goal:goal,need:need,tran:tran,soTb:soTb,rmPct:rmPct,goalPct:goalPct,st:st,why:why}}
+var RKST={ok:['ok','✓ Đạt'],warn:['warn','⚠ Nguy cơ'],bad:['bad','✕ Vượt / không đạt'],na:['','—']};
+function rkPct(v){return v==null?'—':fp(Math.round(v*10)/10)}
+function rkNum(v,k,b,bk){if(!v)return '<td>0</td>';var on=k?"rmGoKtv('"+k+"','"+b+"')":bk?"rmGoBay('"+bk+"','"+b+"')":'';return on?'<td class="n" onclick="'+on+'">'+f0(v)+'</td>':'<td>'+f0(v)+'</td>'}
+function renderRmKtv(){var T=rmT(),rows=RMD.rows,bays={};
+  rows.forEach(function(r){var b=r.bayKey||'?';(bays[b]=bays[b]||{key:b,rows:[]}).rows.push(r)});
+  var bn=function(k){var x=(RMD.allBay||RMD.byBay||[]).filter(function(y){return y.key===k})[0];return x?bayShort(x.name):(k==='?'?'(chưa rõ Bầy)':k)};
+  var keys=Object.keys(bays).sort(),can=RMD.canTarget||[];
+  var h=rmScope()+'<div class="banner"><b>RM theo khu vực KTV — tháng '+esc(RMD.targetMonth||'')+'</b> · <b>RM thực tế</b> = Chờ TL + Đã khóa · <b>Nguy cơ tối đa</b> = RM thực tế + Đang xử lý · <b>Giữ chân</b> = Dùng tiếp / Phát sinh. Mục tiêu do Trưởng Bầy / DVKH / CBQL cập nhật. Bấm số để xem đúng danh sách KH.</div>';
+  if(can.length)h+='<div class="xbar" style="gap:8px"><button class="btn" onclick="rmTargetForm()">🎯 Cập nhật mục tiêu RM</button><button class="btn s" onclick="exportImg()">📷 Xuất ảnh tab này</button></div>';
+  else h+='<div class="xbar"><button class="btn s" onclick="exportImg()">📷 Xuất ảnh tab này</button></div>';
+  // thẻ theo Bầy
+  h+='<div class="rkb">'+keys.map(function(k){var a=rmAggC(bays[k].rows),bt=T.BAY[k]||null,c=rkCalc(a,bt,bt);
+    return '<div class="rkc st-'+c.st+'" onclick="var e=document.getElementById(\'rk_'+k+'\');if(e)e.scrollIntoView({behavior:\'smooth\'})"><div class="t"><b>'+esc(bn(k))+'</b><span class="xos '+RKST[c.st][0]+'">'+RKST[c.st][1]+'</span></div>'+
+     '<div class="g"><div><b>'+rkPct(c.g)+'</b><small>giữ chân'+(c.goal!=null?' · MT '+fp(c.goal):'')+'</small></div><div><b class="'+(c.tran!=null&&c.rm>c.tran?'r':'')+'">'+c.rm+(c.tran!=null?'/'+c.tran:'')+'</b><small>RM thực tế'+(c.tran!=null?' / trần':'')+'</small></div><div><b>'+(c.rmPct!=null?rkPct(c.rmPct):'—')+'</b><small>RM/TB'+(c.goalPct!=null?' · MT '+fp(c.goalPct):'')+'</small></div></div>'+
+     '<div class="pb"><i class="k" style="width:'+(c.ps?100*a.dungTiep/c.ps:0)+'%"></i><i class="p" style="width:'+(c.ps?100*a.dangXuLy/c.ps:0)+'%"></i><i class="l" style="width:'+(c.ps?100*c.rm/c.ps:0)+'%"></i>'+(c.goal!=null?'<em style="left:'+c.goal+'%"></em>':'')+'</div>'+
+     '<div class="w">'+esc(c.why)+(c.need&&!/Cần giữ/.test(c.why)?' · cần giữ thêm <b>'+c.need+'</b> KH':'')+(bt&&bt.by?'<span> · MT bởi '+esc(bt.by)+' '+esc(bt.at)+'</span>':'')+'</div></div>'}).join('')+'</div>';
+  h+='<div class="note" style="margin:6px 2px 10px">Thanh màu: <b style="color:#12a150">xanh</b> = dùng tiếp · <b style="color:#e8a200">vàng</b> = đang xử lý · <b style="color:#d93838">đỏ</b> = RM thực tế · vạch đứng = mục tiêu giữ chân.</div>';
+  // bảng KTV
+  var th='<tr><th>KTV / khu vực</th><th>Phát sinh</th><th>Đang XL</th><th>Dùng tiếp</th><th>Chờ TL</th><th>Đã khóa</th><th>Giữ chân</th><th>MT giữ chân</th><th>Cần giữ thêm</th><th>RM thực tế</th><th>Nguy cơ tối đa</th><th>Trần RM</th><th>Số TB QL</th><th>RM/TB</th><th>MT RM/TB</th><th>Đánh giá</th></tr>';
+  var line=function(a,c,lab,k,cls,bk){var g=function(b){return rkNum(a[b],k,b,bk)};
+    return '<tr class="'+(cls||'')+'"><td class="t">'+lab+'</td>'+rkNum(a.phatSinh,k,'all',bk)+g('dangXuLy')+g('dungTiep')+g('choThanhLy')+g('daKhoa')+
+      '<td class="'+(c.goal!=null?(c.g>=c.goal?'g':'r'):'')+'">'+rkPct(c.g)+'</td><td>'+(c.goal!=null?fp(c.goal):'—')+'</td><td class="'+(c.need?'r':'')+'">'+(c.need==null?'—':c.need?'+'+c.need:'0')+'</td>'+
+      '<td><b>'+c.rm+'</b></td><td>'+c.mx+'</td><td>'+(c.tran==null?'—':c.tran)+'</td><td>'+(c.soTb==null?'—':f0(c.soTb))+'</td><td class="'+(c.goalPct!=null&&c.rmPct!=null?(c.rmPct>c.goalPct?'r':'g'):'')+'">'+rkPct(c.rmPct)+'</td><td>'+(c.goalPct!=null?fp(c.goalPct):'—')+'</td>'+
+      '<td title="'+esc(c.why)+'"><span class="xos '+RKST[c.st][0]+'">'+RKST[c.st][1]+'</span><div class="rkw">'+esc(c.why)+'</div></td></tr>'};
+  var body='',tot=[];
+  keys.forEach(function(k){var bt=T.BAY[k]||null,ab=rmAggC(bays[k].rows),kt=rmGroupC(bays[k].rows,function(r){return r.ktv}).sort(function(x,y){return (y.choThanhLy+y.daKhoa)-(x.choThanhLy+x.daKhoa)||y.phatSinh-x.phatSinh});
+    body+='<tr class="rkh" id="rk_'+k+'"><td colspan="16">🐝 '+esc(bn(k))+(bt&&bt.note?' · <i>'+esc(bt.note)+'</i>':'')+'</td></tr>';
+    kt.forEach(function(a){var kg=T.KTV[a.key]||{},c=rkCalc(a,{tran:kg.tran,soTb:kg.soTb},{giu:bt&&bt.giu,rmPct:bt&&bt.rmPct});body+=line(a,c,esc(a.key),a.key)});
+    body+=line(ab,rkCalc(ab,bt,bt),'Σ '+esc(bn(k)),null,'sum s-TKBT',k);tot=tot.concat(bays[k].rows)});
+  if(keys.length>1){var at=rmAggC(tot);body+=line(at,rkCalc(at,null,null),'Σ '+esc(isFull()?viewName():RMD.scopeLabel).toUpperCase(),null,'sum s-ALL')}
+  h+='<div class="tw rkt"><table><thead>'+th+'</thead><tbody>'+body+'</tbody></table></div>';
+  main.innerHTML=h}
+function rmScope(){return '<div class="xscope">Phạm vi: <b>'+esc(RMD.scopeLabel)+'</b> · dữ liệu RM đọc '+esc(RMD.builtAt||'')+'</div>'}
+
+/* ---------- Form mục tiêu RM ---------- */
+function rmTargetForm(bay){var can=RMD.canTarget||[];if(!can.length){alert('Chỉ Trưởng Bầy / DVKH / CBQL được cập nhật mục tiêu RM');return}
+  bay=bay||(can.indexOf(VIEW)>-1?VIEW:can[0]);var T=rmT(),bt=T.BAY[bay]||{},ktvs={};
+  (RMD.allRows||RMD.rows).forEach(function(r){if(r.bayKey===bay&&r.ktv)ktvs[r.ktv]=(ktvs[r.ktv]||0)+1});
+  var KL=Object.keys(ktvs).sort(),v=function(x){return x==null?'':x},bn=function(k){var x=(RMD.allBay||RMD.byBay||[]).filter(function(y){return y.key===k})[0];return x?bayShort(x.name):k};
+  sheet('<h3>🎯 Mục tiêu RM tháng '+esc(RMD.targetMonth)+'</h3><div class="note" style="margin:0 0 8px">Ô nào để trống = không áp dụng. Đánh giá ưu tiên: <b>Trần RM</b> (số KH tối đa) → <b>RM/TB</b> (cần số TB quản lý) → <b>Giữ chân %</b>.</div>'+
+   (can.length>1?'<div class="xfld"><label>Bầy</label><select onchange="rmTargetForm(this.value)">'+can.map(function(b){return '<option value="'+b+'"'+(b===bay?' selected':'')+'>'+esc(bn(b))+'</option>'}).join('')+'</select></div>':'<div class="xscope" style="margin-top:6px">Bầy: <b>'+esc(bn(bay))+'</b></div>')+
+   '<div class="rkf"><div class="xfld"><label>Mục tiêu giữ chân (%)</label><input id="tg_giu" inputmode="decimal" placeholder="VD 60" value="'+v(bt.giu)+'"></div><div class="xfld"><label>Trần RM cả Bầy (KH)</label><input id="tg_tran" inputmode="numeric" placeholder="VD 15" value="'+v(bt.tran)+'"></div>'+
+   '<div class="xfld"><label>Số TB quản lý của Bầy</label><input id="tg_sotb" inputmode="numeric" placeholder="VD 4200" value="'+v(bt.soTb)+'"></div><div class="xfld"><label>Mục tiêu RM / TB (%)</label><input id="tg_rmpct" inputmode="decimal" placeholder="VD 0,8" value="'+v(bt.rmPct)+'"></div></div>'+
+   '<div class="xfld"><label>Ghi chú</label><input id="tg_note" maxlength="200" placeholder="VD: theo chỉ tiêu BGĐ giao T12" value="'+esc(bt.note||'')+'"></div>'+
+   '<div class="xsec" style="margin:14px 2px 6px"><span class="ic" style="background:#0b2a5b">👷</span>Theo khu vực KTV (tuỳ chọn)<span class="ln"></span></div>'+
+   (KL.length?'<div class="rkk"><div class="h"><span>KTV</span><span>Trần RM (KH)</span><span>Số TB quản lý</span></div>'+KL.map(function(k){var t=T.KTV[k]||{};return '<div><b>'+esc(k)+'<small>'+ktvs[k]+' KH phát sinh</small></b><input data-k="'+esc(k)+'" data-f="tran" inputmode="numeric" value="'+v(t.tran)+'"><input data-k="'+esc(k)+'" data-f="soTb" inputmode="numeric" value="'+v(t.soTb)+'"></div>'}).join('')+'</div>':'<div class="note">Chưa có KTV nào có KH RM trong Bầy này.</div>')+
+   (bt.by?'<div class="note">Cập nhật lần cuối: '+esc(bt.by)+' · '+esc(bt.at)+'</div>':'')+'<div class="err" id="tg_err"></div>'+
+   '<div class="xbrow"><button class="xbtn sec" onclick="closeSheet()">Đóng</button><button class="xbtn" id="tg_go" onclick="rmTargetSave(\''+bay+'\')">💾 Lưu mục tiêu</button></div>')}
+function rmTargetSave(bay){var g=function(id){return document.getElementById(id).value.trim().replace(',','.')},kt={};
+  [].forEach.call(document.querySelectorAll('.rkk input'),function(i){var k=i.getAttribute('data-k');kt[k]=kt[k]||{ma:k};kt[k][i.getAttribute('data-f')]=i.value.trim().replace(',','.')});
+  var d={bay:{giu:g('tg_giu'),tran:g('tg_tran'),soTb:g('tg_sotb'),rmPct:g('tg_rmpct'),note:document.getElementById('tg_note').value.trim()},ktv:Object.keys(kt).map(function(k){return kt[k]})};
+  var b=document.getElementById('tg_go');b.disabled=true;b.innerHTML='<i class="spin"></i>Đang lưu…';
+  api('saveRmTargets',[TOKEN,bay,d],function(x){if(!x.ok){b.disabled=false;b.textContent='💾 Lưu mục tiêu';document.getElementById('tg_err').textContent=x.msg;return}
+    RMD.targets=x.targets;closeSheet();toast('✓ '+x.msg);if(TAB==='rmktv')renderRmKtv()},function(m){b.disabled=false;b.textContent='💾 Lưu mục tiêu';document.getElementById('tg_err').textContent=m})}
+
+/* CSS */
+(function(){var st=document.createElement('style');st.textContent=
+'.rkb{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:6px}'+
+'.rkc{background:#fff;border:1px solid #e6ebf3;border-radius:16px;padding:12px 14px;cursor:pointer;border-top:4px solid #8a9bb5;transition:transform .15s}.rkc:hover{transform:translateY(-2px)}'+
+'.rkc.st-ok{border-top-color:#12a150}.rkc.st-warn{border-top-color:#e8a200}.rkc.st-bad{border-top-color:#d93838}'+
+'.rkc .t{display:flex;justify-content:space-between;align-items:center;gap:8px}.rkc .t b{color:#0b2a5b;font-size:14px}'+
+'.rkc .g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 8px;text-align:center}.rkc .g b{display:block;font-size:19px;color:#0b2a5b}.rkc .g small{font-size:10.5px;color:#7a879c}'+
+'.rkc .pb{position:relative;height:10px;border-radius:6px;background:#eef1f6;display:flex;overflow:visible}.rkc .pb i{display:block;height:100%}.rkc .pb .k{background:#12a150;border-radius:6px 0 0 6px}.rkc .pb .p{background:#e8a200}.rkc .pb .l{background:#d93838}'+
+'.rkc .pb em{position:absolute;top:-4px;bottom:-4px;width:2px;background:#0b2a5b;border-radius:2px}.rkc .w{font-size:11.5px;color:#5b6b84;margin-top:8px}.rkc .w span{color:#9aa6b8}'+
+'.rkt tr.rkh td{background:#eef3fb!important;color:#0b2a5b;font-weight:800;text-align:left!important}.rkw{font-size:10.5px;color:#7a879c;margin-top:3px;white-space:normal;max-width:170px;margin-left:auto;margin-right:auto}'+
+'.rkf{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.rkk{border:1px solid #e6ebf3;border-radius:12px;overflow:hidden}.rkk>div{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid #eef1f6}'+
+'.rkk>.h{border-top:0;background:#f7f9fd;font-size:11px;font-weight:800;color:#7a879c;text-transform:uppercase}.rkk b small{display:block;font-weight:500;font-size:10.5px;color:#7a879c}.rkk input{width:100%;border:1px solid #dfe5ee;border-radius:9px;padding:8px;font-size:14px}'+
+'body.night .rkc,body.night .rkk{background:rgba(17,29,52,.88)!important;border-color:#22314d!important}body.night .rkc .t b,body.night .rkc .g b{color:#e8f0ff}body.night .rkt tr.rkh td{background:#0c1a33!important;color:#cfe0ff}body.night .rkk>.h{background:#0c1a33}body.night .rkk>div{border-color:#1f2e4a}body.night .rkc .pb{background:rgba(255,255,255,.08)}';
+document.head.appendChild(st)})();
 
 </script>
 </body>
