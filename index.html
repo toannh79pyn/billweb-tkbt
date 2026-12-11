@@ -9,7 +9,7 @@
 <script>
 /* V1.6 — Khi mở từ trang tĩnh (không phải script.google.com), giả lập google.script.run bằng fetch tới API.
    credentials:'omit' => không gửi cookie Google => không dính lỗi nhiều tài khoản. */
-var WEB_VER='V1.9.4';
+var WEB_VER='V1.9.5';
 var API_RETRY={getReport:1,getDetail:1,getPhotoBoard:1,getPhoto:1,adminListUsers:1,adminLog:1};
 var API_URL='https://script.google.com/macros/s/AKfycbx6UBTG9PA8eRusWjrglhudlh9ejy02jBnatXJNo_ySonm4pUUQ8Cz9zGv0h_Zp9bl9/exec';
 (function(){
@@ -18,10 +18,12 @@ var API_URL='https://script.google.com/macros/s/AKfycbx6UBTG9PA8eRusWjrglhudlh9e
   if(k==='withSuccessHandler')return function(f){return mk({ok:f,err:h.err})};
   if(k==='withFailureHandler')return function(f){return mk({ok:h.ok,err:f})};
   return function(){var a=[].slice.call(arguments),n=0;
-   (function go(){if(k==='uploadPhoto'&&window.XMLHttpRequest){var X=new XMLHttpRequest();X.open('POST',API_URL);X.setRequestHeader('Content-Type','text/plain;charset=utf-8');
-     X.upload.onprogress=function(e){if(e.lengthComputable&&window.__upProg)window.__upProg(e.loaded/e.total)};X.upload.onload=function(){window.__upProg&&window.__upProg(1,true)};
-     X.onload=function(){try{var x=JSON.parse(X.responseText);if(x.ok){h.ok&&h.ok(x.r)}else{h.err&&h.err(new Error(x.e))}}catch(e){h.err&&h.err(new Error('Máy chủ trả lỗi ('+X.status+')'))}};
-     X.onerror=function(){h.err&&h.err(new Error('Mất kết nối khi tải ảnh — kiểm tra sóng rồi bấm Lưu ảnh lại.'))};X.send(JSON.stringify({fn:k,args:a}));return}
+   (function go(){if(k==='uploadPhoto'){/* V1.9.5: KHÔNG dùng XHR.upload.onprogress (làm trình duyệt gửi preflight OPTIONS → Apps Script từ chối → "Mất kết nối"). Dùng fetch như cũ + thanh % ước lượng theo dung lượng. */
+     var body=JSON.stringify({fn:k,args:a}),est=Math.max(1500,body.length/120),t0=Date.now(),tm=setInterval(function(){var p=Math.min(.92,(Date.now()-t0)/est);window.__upProg&&window.__upProg(p,p>=.92)},200);
+     fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body,credentials:'omit',redirect:'follow'})
+     .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+     .then(function(x){clearInterval(tm);window.__upProg&&window.__upProg(1,true);if(x.ok){h.ok&&h.ok(x.r)}else{h.err&&h.err(new Error(x.e))}})
+     /* không tự gửi lại để tránh trùng ảnh */.catch(function(e){clearInterval(tm);h.err&&h.err(new Error('Mất kết nối khi tải ảnh — kiểm tra sóng rồi bấm Lưu ảnh lại.'))});return}
     fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:k,args:a}),credentials:'omit',redirect:'follow'})
     .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
     .then(function(x){if(x.ok){h.ok&&h.ok(x.r)}else{h.err&&h.err(new Error(x.e))}})
@@ -530,8 +532,8 @@ function isDv(){return REP&&REP.user.role==='DVKH'}
 function isFull(){return REP&&(REP.user.role==='ADMIN'||REP.user.role==='OWNER')}
 function isOwner(){return REP&&REP.user.role==='OWNER'}
 function navTree(){var A=isAdmin(),F=isFull(),O=isOwner(),me=REP.user.scope;
-  var bill=A?[['fc','📈 Dự báo cuối tháng'],['tong','Tổng quan Bill'],['ktv','Tiến độ KTV'],['nhac','Nhắc lịch T+1/2/5 & trễ'],['bay','Theo Bầy'],['khoa','KH bị khóa cước'],['up','📷 Up ảnh onsite'],['xanh','Báo cáo ảnh onsite'],['ttol','Chuyển dịch TTOL']]
-   :[['toi','Bill của tôi'],['fc','📈 Dự báo cuối tháng'],['up','📷 Up ảnh onsite'],['xanh','Ảnh của tôi'],['khoa','KH bị khóa của tôi'],['ktv','Xếp hạng KTV'],['ttol','TTOL của tôi']];
+  var bill=A?[['fc','📈 Dự báo cuối tháng'],['mom','🚀 Tiến bộ so tháng trước'],['tong','Tổng quan Bill'],['ktv','Tiến độ KTV'],['nhac','Nhắc lịch T+1/2/5 & trễ'],['bay','Theo Bầy'],['khoa','KH bị khóa cước'],['up','📷 Up ảnh onsite'],['xanh','Báo cáo ảnh onsite'],['ttol','Chuyển dịch TTOL']]
+   :[['toi','Bill của tôi'],['mom','🚀 So với tháng trước của tôi'],['fc','📈 Dự báo cuối tháng'],['up','📷 Up ảnh onsite'],['xanh','Ảnh của tôi'],['khoa','KH bị khóa của tôi'],['ktv','Xếp hạng KTV'],['ttol','TTOL của tôi']];
   var rm=[['rm','Tổng quan RM'],['rmds','Phễu & danh sách KH'],['rmos',A?'Phân công & OS':'Việc OS của tôi'],['rmup','📷 Up ảnh & kết quả OS'],['rmanh','Báo cáo OS có ảnh'],['rmktv',A?'📊 RM theo khu vực KTV & mục tiêu':'📊 RM khu vực của tôi']].concat(A?[['rmbay','Theo Bầy & KTV'],['rmcl','Phân tích nguyên nhân']]:[]);
   var sys=(F?[['lgs','📲 Số KTV đăng nhập'],['dl','Chất lượng dữ liệu Bill']]:[]).concat(O?[['acc','Tài khoản'],['rmcfg','Cấu hình nguồn dữ liệu']]:[]).concat([['_pw','Đổi mật khẩu'],['_out','Đăng xuất']]);
   return [['','home','🏠','Tổng quan',[['my',A&&!isDv()?'⚡ Việc hôm nay ('+(isFull()?'phạm vi':'của Bầy/Phòng')+')':'⚡ Việc của tôi hôm nay'],['home','Tổng quan điều hành']]],['bill','','💳','Thu Bill',bill],['rmf','','🛡️','Giữ chân RM',rm],['sys','','⚙️','Hệ thống',sys]]}
@@ -599,15 +601,15 @@ function banner(){var m=REP.milestone,t=REP.today,tk=REP.units.filter(function(a
   return '<div class="banner"><b>Mốc hiện tại:</b> '+(m.cur?('ngày '+m.cur.day+' — cần thu '+m.cur.paid+'%'):'chưa tới mốc đầu tiên')+(m.next?(' · <b>Mốc kế:</b> ngày '+m.next.day+' cần '+m.next.paid+'%'):'')+
    (tk?(' · <b>'+scShort()+':</b> '+fp(tk.paidPct)+' ('+f0(tk.paid)+'/'+f0(tk.pc)+')'):'')+'<div class="ms">'+ms+'</div></div>'}
 
-function render(){var h='';if(!REP)return;var lf=nav.querySelector('.xleaf.on span:nth-child(2)');xttl.firstChild.textContent=lf?lf.textContent:'Tổng quan';if(TAB==='my'){renderMy();return}if(TAB==='fc'){renderFc();return}if(TAB==='lgs'){renderLgs();return}if(TAB==='home'){renderHome();return}if(/^rm/.test(TAB)){renderRm();return}if(TAB==='up'||TAB==='xanh'){renderPhoto();return}var K=[{k:'label',t:'Mã KTV'},{k:'extra',t:'Đội'}];
-  if(TAB==='tong'){h=banner()+'<div class="note">Tỷ lệ = tổng tử số / tổng mẫu số. "Trễ so LS" = chưa TT dù đã qua ngày TT của tháng trước. Bấm tiêu đề để sắp xếp, bấm vào con số để xem danh sách HĐ.</div>'+
+function render(){var h='';if(!REP)return;var lf=nav.querySelector('.xleaf.on span:nth-child(2)');xttl.firstChild.textContent=lf?lf.textContent:'Tổng quan';if(TAB==='my'){renderMy();return}if(TAB==='fc'){renderFc();return}if(TAB==='lgs'){renderLgs();return}if(TAB==='mom'){renderMom();return}if(TAB==='home'){renderHome();return}if(/^rm/.test(TAB)){renderRm();return}if(TAB==='up'||TAB==='xanh'){renderPhoto();return}var K=[{k:'label',t:'Mã KTV'},{k:'extra',t:'Đội'}];
+  if(TAB==='tong'){h=banner()+(REP.mom?momCards(REP.mom.units.filter(function(a){return ['ALL','TKBT','IBB','ONLINE'].indexOf(a.key)>-1})):'')+'<div class="note">Tỷ lệ = tổng tử số / tổng mẫu số. "Trễ so LS" = chưa TT dù đã qua ngày TT của tháng trước. Bấm tiêu đề để sắp xếp, bấm vào con số để xem danh sách HĐ.</div>'+
     table('tu',REP.units.map(function(a){var b=Object.assign({},a);b.label={TKBT1:'KTV P. TKBT1',TKBT2:'KTV P. TKBT2',IBB:'IBB thu tại nhà',DVKH:'DVKH thu tại nhà',ONLINE:'Online (DVKH quản lý)'}[a.key]||a.label;return b}),[{k:'label',t:'Đơn vị'}],C_PROG,['TKBT','ALL'])}
   else if(TAB==='ktv'){h=banner()+table('tk',REP.ktv.concat(REP.units.filter(function(a){return a.key==='TKBT'})),K,C_PROG,['TKBT'])}
   else if(TAB==='nhac'){h='<div class="note">Hôm nay T = '+dd(0)+'. <b>T+1 / T+2 / T+5</b> = KH chưa TT có ngày TT tháng trước rơi vào ngày mai '+dd(1)+' / ngày kia '+dd(2)+' / '+dd(5)+': gọi nhắc, hẹn lịch ghé trước. Số lớn = <b>còn phải thu</b> (đã trừ KH đã TT); dòng xanh <b>✔ đã thu</b> = KH cùng ngày đến hạn đã TT sớm. <b>Trễ</b> = đã qua ngày TT tháng trước mà chưa TT. <b>TT sớm hơn LS</b> = KH đã TT trước ngày TT của tháng trước.</div>'+
     table('tn',REP.ktv.concat(REP.units.filter(function(a){return a.key==='TKBT'})),K,C_NHAC,['TKBT'])+'<h3>Toàn bộ người thu tại nhà (IBB/DVKH/TKBT)</h3>'+table('tn2',REP.collectors,[{k:'label',t:'Người thu'},{k:'extra',t:'Bộ phận'}],C_NHAC)}
   else if(TAB==='bay'){var isB=/^B\d$/.test(REP.view||'');h=banner()+(isB?'<div class="banner"><b>'+esc(viewName(REP.view))+'</b> · thành viên Bầy gồm KTV và tài khoản DVKH–QLCN giữ bill online (tính như 1 thành viên, cover chỉ số Bill như KTV).</div>'+
     table('tbm',REP.collectors.filter(function(a){return a.pc>0}),[{k:'label',t:'Thành viên'},{k:'extra',t:'Bộ phận'}],C_PROG.concat(C_NHAC.slice(5,10)))+'<h3>Theo QLCN</h3>':'<div class="note">Bill do KTV TKBT phụ trách, gom theo QLCN. Muốn xem đủ thành viên một Bầy (gồm DVKH giữ bill online): chọn thẻ <b>🎯 Xem theo</b> ở đầu trang → chọn Bầy.</div>')+
-    table('tb',REP.bay,[{k:'label',t:'Bầy (QLCN)'}],C_PROG.concat(C_NHAC.slice(5,10)))+dvkhSection()}
+    table('tb',REP.bay,[{k:'label',t:'Bầy (QLCN)'}],C_PROG.concat(C_NHAC.slice(5,10)))+momBaySection()+dvkhSection()}
   else if(TAB==='ttol'){var al=REP.units.filter(function(a){return a.key==='ALL'})[0]||{},tk=REP.units.filter(function(a){return a.key==='TKBT'})[0]||{};
     h='<div class="banner"><b>Chuyển dịch TTOL tháng '+REP.today.m+' so với tháng trước</b> (theo phân loại PTTT của DVKH: <i>Tại nhà</i> / <i>Khác tại nhà</i>).<br>'+
     '<b>Toàn chi nhánh:</b> ↑ '+f0(al.moved)+' · ↓ '+f0(al.reverse)+' · ròng <span class="'+(al.net<0?'r':'g')+'">'+(al.net>0?'+':'')+f0(al.net)+'</span> · '+
@@ -631,7 +633,7 @@ function render(){var h='';if(!REP)return;var lf=nav.querySelector('.xleaf.on sp
     if(!me){h='<div class="banner">Chưa có bill phân công cho '+esc(REP.user.scope)+' trong tháng này.</div>'}else{
     var rank=me.key.indexOf('K:')!==0?0:REP.ktv.slice().sort(function(a,b){return b.paidPct-a.paidPct}).map(function(a){return a.label}).indexOf(me.label)+1;
     var cd=function(l,k,v,click){return '<div class="card"><div class="l">'+l+'</div><div class="v'+(click&&me[k]>0?' click':'')+'"'+(click&&me[k]>0?' onclick="det(\''+me.key+'\',\''+k+'\',\''+l+'\')"':'')+'>'+v+'</div></div>'};
-    h=banner()+'<div class="cards">'+cd('Phân công','pc',f0(me.pc),1)+cd('Đã TT','paid',f0(me.paid)+' · '+fp(me.paidPct),1)+cd('Xếp hạng % TT','x',rank?rank+'/'+REP.ktv.length:'—')+cd('Thiếu so mốc','x',me.msGap>0?me.msGap+' bill':'Đạt')+
+    h=banner()+(REP.mom?momCards(REP.mom.units.filter(function(a){return a.key==='ALL'}).map(function(a){var b=Object.assign({},a);b.label='Bill của tôi';return b}),'Bill của tôi so với cùng kỳ tháng trước'):'')+'<div class="cards">'+cd('Phân công','pc',f0(me.pc),1)+cd('Đã TT','paid',f0(me.paid)+' · '+fp(me.paidPct),1)+cd('Xếp hạng % TT','x',rank?rank+'/'+REP.ktv.length:'—')+cd('Thiếu so mốc','x',me.msGap>0?me.msGap+' bill':'Đạt')+
     cd('Đến hạn HÔM NAY '+dd(0)+' · còn phải thu','dueToday',f0(me.dueToday)+(me.dueTodayPaid?' <small style="font-size:12px;color:var(--green)">✔ đã thu '+me.dueTodayPaid+'</small>':''),1)+cd('Ngày mai '+dd(1)+' · còn phải thu','up1',f0(me.up1)+(me.up1Paid?' <small style="font-size:12px;color:var(--green)">✔ đã thu '+me.up1Paid+'</small>':''),1)+
     cd('Ngày kia '+dd(2)+' · còn phải thu','up2',f0(me.up2)+(me.up2Paid?' <small style="font-size:12px;color:var(--green)">✔ đã thu '+me.up2Paid+'</small>':''),1)+
     cd('T+5 '+dd(5)+' · còn phải thu','up5',f0(me.up5)+(me.up5Paid?' <small style="font-size:12px;color:var(--green)">✔ đã thu '+me.up5Paid+'</small>':''),1)+
@@ -1559,6 +1561,49 @@ function rmTargetSave(bay){var g=function(id){return document.getElementById(id)
 '.rkf{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.rkk{border:1px solid #e6ebf3;border-radius:12px;overflow:hidden}.rkk>div{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;align-items:center;padding:7px 10px;border-top:1px solid #eef1f6}'+
 '.rkk>.h{border-top:0;background:#f7f9fd;font-size:11px;font-weight:800;color:#7a879c;text-transform:uppercase}.rkk b small{display:block;font-weight:500;font-size:10.5px;color:#7a879c}.rkk input{width:100%;border:1px solid #dfe5ee;border-radius:9px;padding:8px;font-size:14px}'+
 'body.night .rkc,body.night .rkk{background:rgba(17,29,52,.88)!important;border-color:#22314d!important}body.night .rkc .t b,body.night .rkc .g b{color:#e8f0ff}body.night .rkt tr.rkh td{background:#0c1a33!important;color:#cfe0ff}body.night .rkk>.h{background:#0c1a33}body.night .rkk>div{border-color:#1f2e4a}body.night .rkc .pb{background:rgba(255,255,255,.08)}';
+document.head.appendChild(st)})();
+
+/* ===================== V1.9.5 — SO SÁNH CÙNG KỲ THÁNG TRƯỚC (Bill công nợ) ===================== */
+var MOMF={min:10,sort:'d'};
+function momD(d,big){if(d==null)return '—';var c=d>0.05?'up':d<-0.05?'dn':'eq',s=(d>0?'+':'')+String(Math.round(d*10)/10).replace('.',',');return '<span class="mm '+c+(big?' big':'')+'">'+(c==='up'?'▲ ':c==='dn'?'▼ ':'= ')+s+' đ%</span>'}
+function momEval(a){if(a.d==null||!a.n)return '';if(a.d>=3)return '<span class="xos ok">Tiến bộ rõ</span>';if(a.d>0.05)return '<span class="xos ok">Tốt hơn</span>';if(a.d>=-0.05)return '<span class="xos">Ngang</span>';if(a.d>-3)return '<span class="xos warn">Kém hơn</span>';return '<span class="xos bad">Giảm mạnh</span>'}
+function momHead(){var t=REP.today||{};return 'So với <b>cùng ngày '+(t.d||'')+' tháng trước</b> trên cùng tập khách hàng tháng này: "% TT cùng kỳ" = HĐ đã thanh toán tháng trước tính đến ngày '+(t.d||'')+'; "% cuối T-1" = HĐ có thanh toán trong cả tháng trước.'}
+function momCards(list,title){if(!list||!list.length)return '';
+  return '<div class="xsec"><span class="ic" style="background:#2f6fe4">📈</span>'+(title||'So với cùng kỳ tháng trước')+'<span class="ln"></span></div><div class="mmc">'+list.map(function(a){var w=Math.max(0,Math.min(100,a.pct||0)),pw=Math.max(0,Math.min(100,a.prevPct||0));
+    return '<div class="mk2"><div class="t">'+esc(a.label)+'<small>'+f0(a.n)+' HĐ</small></div><div class="v"><b>'+fp(a.pct)+'</b>'+momD(a.d,1)+'</div>'+
+     '<div class="cmp"><div><span>Tháng này</span><i style="width:'+w+'%;background:#f3701f"></i></div><div><span>Cùng kỳ T-1</span><i style="width:'+pw+'%;background:#9aa8bf"></i></div></div>'+
+     '<div class="f">Cùng kỳ T-1: <b>'+fp(a.prevPct)+'</b> · cuối T-1: <b>'+fp(a.prevEndPct)+'</b> · '+(a.dHd>=0?'hơn ':'kém ')+'<b>'+f0(Math.abs(a.dHd))+'</b> HĐ</div></div>'}).join('')+'</div><div class="note">'+momHead()+'</div>'}
+function momRow(a,lab,cls){return '<tr class="'+(cls||'')+'"><td class="t">'+lab+'</td><td>'+f0(a.n)+'</td><td>'+f0(a.paid)+'</td><td><b>'+fp(a.pct)+'</b></td><td>'+f0(a.prevBy)+'</td><td>'+fp(a.prevPct)+'</td><td>'+momD(a.d)+'</td><td class="'+(a.dHd>0?'g':a.dHd<0?'r':'')+'">'+(a.dHd>0?'+':'')+f0(a.dHd)+'</td><td>'+fp(a.prevEndPct)+'</td><td>'+momEval(a)+'</td></tr>'}
+var MOMTH='<tr><th>Đơn vị / thành viên</th><th>HĐ</th><th>Đã TT nay</th><th>% TT nay</th><th>Đã TT cùng kỳ T-1</th><th>% TT cùng kỳ T-1</th><th>± so cùng kỳ</th><th>HĐ hơn/kém</th><th>% TT cuối T-1</th><th>Đánh giá</th></tr>';
+function momTable(list,lab,extra){return '<div class="tw mmt"><table><thead>'+MOMTH+'</thead><tbody>'+list.map(function(a){return momRow(a,lab(a),a._cls)}).join('')+(extra||'')+'</tbody></table></div>'}
+function momCnRows(){return (REP.momCn||[]).map(function(a){return momRow(a,'Σ '+esc(a.label.toUpperCase())+' (so sánh)','sum cn')}).join('')}
+function momBaySection(){var M=REP.mom;if(!M||!M.bays.length)return '';
+  return '<h3>Bầy — tiến bộ so với cùng kỳ tháng trước</h3>'+momTable(M.bays.slice().sort(function(x,y){return (y.d||0)-(x.d||0)}),function(a){return '🐝 '+esc(bayShort(a.label))},scView()!=='ALL'?momCnRows():'')+'<div class="note">'+momHead()+'</div>'}
+function renderMom(){var M=REP.mom;if(!M){main.innerHTML=errBox('Chưa có dữ liệu so sánh tháng trước'+(REP.momErr?': '+REP.momErr:''));return}
+  var h='<div class="xbar"><button class="btn s" onclick="exportImg()">📷 Xuất ảnh tab này</button></div><div class="banner"><b>Tiến bộ Bill công nợ so với tháng trước</b> · '+esc(viewName(REP.view))+'<br>'+momHead()+' Thành viên tính theo phân công tháng này (KTV thu / DVKH giữ bill online / IBB).</div>';
+  h+=momCards(M.units.filter(function(a){return a.key==='ALL'||a.key==='TKBT'||a.key==='ONLINE'||a.key==='IBB'}),'Toàn phạm vi');
+  h+='<h3>Theo nhóm thu</h3>'+momTable(M.units,function(a){return esc(a.label)},scView()!=='ALL'?momCnRows():'');
+  if(M.bays.length>1||scView()==='ALL')h+='<h3>Theo Bầy</h3>'+momTable(M.bays.slice().sort(function(x,y){return (y.d||0)-(x.d||0)}),function(a){return '🐝 '+esc(bayShort(a.label))});
+  var mem=M.members.filter(function(a){return a.n>=MOMF.min});
+  if(mem.length){var up=mem.slice().sort(function(x,y){return y.d-x.d}),dn=up.slice().reverse();
+    var chip=function(a){return '<span class="'+(a.d>0?'u':'d')+'"><b>'+esc(a.key)+'</b>'+momD(a.d)+'<small>'+fp(a.pct)+' · '+a.kind+'</small></span>'};
+    h+='<div class="mmtop"><div><div class="hd">🏆 Tiến bộ nhất</div>'+up.slice(0,5).filter(function(a){return a.d>0}).map(chip).join('')+'</div><div><div class="hd">🤝 Cần kèm cặp</div>'+(dn.slice(0,5).filter(function(a){return a.d<0}).map(chip).join('')||'<div class="mempty">Không có thành viên nào kém hơn tháng trước 🎉</div>')+'</div></div>';
+    var bays={};mem.forEach(function(a){(bays[a.bay||'?']=bays[a.bay||'?']||[]).push(a)});
+    var body='';Object.keys(bays).sort().forEach(function(k){var nm=(REP.bays||[]).filter(function(b){return b.key===k})[0];body+='<tr class="rkh"><td colspan="10">🐝 '+esc(nm?bayShort(nm.name):k==='?'?'(chưa gán Bầy)':k)+'</td></tr>';
+      body+=bays[k].sort(function(x,y){return MOMF.sort==='d'?y.d-x.d:y.pct-x.pct}).map(function(a){return momRow(a,esc(a.key)+' <small class="note" style="margin:0">'+esc(a.kind+(a.team?' · '+a.team:''))+'</small>')}).join('')});
+    h+='<div class="xsec"><span class="ic" style="background:#f3701f">👷</span>Từng thành viên so với chính mình tháng trước<span class="ln"></span></div>'+
+     '<div class="xchips"><span class="xchip'+(MOMF.sort==='d'?' on':'')+'" onclick="MOMF.sort=\'d\';renderMom()">Xếp theo mức tiến bộ</span><span class="xchip'+(MOMF.sort==='p'?' on':'')+'" onclick="MOMF.sort=\'p\';renderMom()">Xếp theo % TT nay</span>'+
+     [1,10,30].map(function(n){return '<span class="xchip'+(MOMF.min===n?' on':'')+'" onclick="MOMF.min='+n+';renderMom()">≥ '+n+' HĐ</span>'}).join('')+'</div>'+
+     '<div class="tw mmt rkt"><table><thead>'+MOMTH+'</thead><tbody>'+body+'</tbody></table></div><div class="note">Ẩn thành viên dưới '+MOMF.min+' HĐ để tránh nhiễu tỷ lệ.</div>'}
+  main.innerHTML=h}
+(function(){var st=document.createElement('style');st.textContent=
+'.mm{display:inline-block;font-weight:800;font-size:11.5px;padding:2px 7px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums}.mm.big{font-size:12.5px;margin-left:8px}.mm.up{background:#e7f6ee;color:#0c7a3e}.mm.dn{background:#fdeceb;color:#b42323}.mm.eq{background:#eef1f6;color:#5b6b84}'+
+'.mmc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:4px}.mk2{background:#fff;border:1px solid #e6ebf3;border-radius:16px;padding:12px 14px}'+
+'.mk2 .t{font-weight:700;font-size:12.5px;color:#5b6b84;display:flex;justify-content:space-between}.mk2 .t small{font-weight:500}.mk2 .v{display:flex;align-items:center;margin:4px 0 8px}.mk2 .v b{font-size:26px;color:#0b2a5b;font-weight:800}'+
+'.mk2 .cmp>div{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:6px;font-size:10.5px;color:#7a879c;margin:3px 0}.mk2 .cmp i{display:block;height:8px;border-radius:5px}.mk2 .f{font-size:11.5px;color:#5b6b84;margin-top:6px}'+
+'.mmtop{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.mmtop>div{background:#fff;border:1px solid #e6ebf3;border-radius:16px;padding:12px}.mmtop .hd{font-weight:800;color:#0b2a5b;margin-bottom:6px}'+
+'.mmtop span{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed #eef1f6;font-size:13px}.mmtop span small{margin-left:auto;color:#7a879c;font-size:11px}@media(max-width:700px){.mmtop{grid-template-columns:1fr}}'+
+'body.night .mk2,body.night .mmtop>div{background:rgba(17,29,52,.88)!important;border-color:#22314d!important}body.night .mk2 .v b,body.night .mmtop .hd{color:#e8f0ff}body.night .mm.up{background:rgba(18,161,80,.18);color:#4fe08f}body.night .mm.dn{background:rgba(217,56,56,.2);color:#ff9c9c}body.night .mm.eq{background:#16294b;color:#9fb3d4}';
 document.head.appendChild(st)})();
 
 </script>
