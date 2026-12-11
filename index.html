@@ -11,7 +11,7 @@
 <script>
 /* V1.6 — Khi mở từ trang tĩnh (không phải script.google.com), giả lập google.script.run bằng fetch tới API.
    credentials:'omit' => không gửi cookie Google => không dính lỗi nhiều tài khoản. */
-var WEB_VER='V2.4';
+var WEB_VER='V2.5';
 var API_RETRY={boot:1,ping:1,getReport:1,getDetail:1,getPhotoBoard:1,getPhoto:1,adminListUsers:1,adminLog:1};
 var API_URL='https://script.google.com/macros/s/AKfycbx6UBTG9PA8eRusWjrglhudlh9ejy02jBnatXJNo_ySonm4pUUQ8Cz9zGv0h_Zp9bl9/exec';
 (function(){
@@ -1660,7 +1660,7 @@ var T8D=null,T8F={st:'ton',mo:'',o:'',q:'',u:''};
 function noRm(){return REP&&(REP.user.role==='IBB'||REP.user.role==='TPIBB')}
 function loadT8(cb){api('getT8',[TOKEN,VIEW,false],function(d){if(d&&d.ok)d._v=VIEW;T8D=d;buildNav();cb&&cb()},function(m){T8D={ok:false,msg:m};cb&&cb()})}
 function t8Need(){if(!T8D||T8D._v!==VIEW&&T8D.ok){main.innerHTML=skel('page');loadT8(function(){render()});return true}if(!T8D.ok){main.innerHTML=errBox(T8D.msg+(T8D.header?' · Tiêu đề đọc được: '+T8D.header.join(' | '):''),'T8D=null;render()');return true}return false}
-var T8KC={KTV:'#f3701f',IBB:'#7b4fd6',DVKH:'#13a89e',KHAC:'#8a9bb5'};
+var T8KC={KTV:'#f3701f',IBB:'#7b4fd6',DVKH:'#13a89e',NT:'#5b6b84',KHAC:'#8a9bb5'},T8KN={NT:'Ngoại tỉnh'};
 function t8Go(o,st,mo,u){T8F={st:st||'ton',mo:mo||'',o:o||'',q:'',u:u||''};go('t8ds')}
 function t8Num(v,o,st,u){return v?'<td class="n" onclick="t8Go(\''+(o||'')+'\',\''+st+'\',\'\',\''+(u||'')+'\')">'+f0(v)+'</td>':'<td>0</td>'}
 function t8Row(a,lab,o,u,cls){return '<tr class="'+(cls||'')+'"><td class="t">'+lab+'</td>'+t8Num(a.n,o,'all',u)+t8Num(a.paid,o,'paid',u)+t8Num(a.ton,o,'ton',u)+'<td class="'+(a.pct>=90?'g':a.pct>=70?'a':'r')+'"><b>'+fp(a.pct)+'</b></td><td>'+fm(a.tienTon)+'</td>'+t8Num(a.kq,o,'kq',u)+t8Num(a.anh,o,'anh',u)+t8Num(a.chuaXl,o,'chuaxl',u)+'<td class="'+(a.xlPct>=90?'g':a.xlPct>=50?'a':'r')+'">'+fp(a.xlPct)+'</td></tr>'}
@@ -1670,26 +1670,30 @@ function renderT8(){if(t8Need())return;var D=T8D,T=D.total,A=isAdmin()||D.canAll
    '<div class="banner"><b>Quản lý Bill T-8 — kỳ '+esc(D.ky)+'</b> · '+esc(A?viewName(D.view):'KH do '+REP.user.u+' bán')+'<br>Người bán (KTV / IBB / DVKH) nhắc thu công nợ KH <b>chính mình bán</b> trong <b>8 tháng</b> kể từ lúc bán. Nguồn: sheet "'+esc(D.sheet)+'" của file công nợ · đọc '+esc(D.builtAt)+'. Bấm số để xem đúng danh sách.</div>';
   h+='<div class="mykpi">'+[['📋','KH T-8 phải quản lý',T.n,'#0b2a5b','all',''],['✅','Đã thanh toán',T.paid,'#12a150','paid',fp(T.pct)],['⏳','Còn tồn',T.ton,'#d93838','ton',fm(T.tienTon)],['📝','Tồn đã trả thông tin',T.kq,'#2f6fe4','kq','lý do / hẹn TT'],['⚠️','Tồn chưa xử lý',T.chuaXl,'#f3701f','chuaxl','chưa ảnh, chưa thông tin']].map(function(k){return '<div class="mk" style="--c:'+k[3]+'" onclick="t8Go(\'\',\''+k[4]+'\')"><span class="ic">'+k[0]+'</span><b>'+f0(k[2])+'</b><span class="lb">'+k[1]+'</span><small>'+k[5]+'</small></div>'}).join('')+'</div>';
   h+='<div class="xsec"><span class="ic" style="background:#0b2a5b">🗓</span>Theo tháng thứ kể từ lúc bán<span class="ln"></span></div><div class="t8mo">'+D.months.map(function(a){var w=a.n?100*a.paid/a.n:0;return '<div onclick="t8Go(\'\',\'ton\',\''+a.key+'\')"><b>'+(a.key==='?'?'?':'T'+a.key)+'</b><i><em style="height:'+w+'%"></em></i><span>'+fp(a.pct)+'</span><small>'+a.ton+' tồn</small></div>'}).join('')+'</div>';
-  if(D.units.length>1||A)h+='<div class="xsec"><span class="ic" style="background:#7b4fd6">🏢</span>Theo phòng / bộ phận<span class="ln"></span></div><div class="tw"><table><thead>'+T8TH+'</thead><tbody>'+D.units.map(function(a){return t8Row(a,esc(/^IBB|^TKBT/.test(a.key)?'P. '+a.key:a.key),'',a.key)}).join('')+t8Row(T,'Σ '+esc(A?viewName(D.view).toUpperCase():'CỦA TÔI'),'','','sum s-ALL')+'</tbody></table></div>';
-  var oRow=function(a){return t8Row(a,esc(a.key),a.key,a.u).replace('</td>','</td><td><span class="xtag" style="background:'+T8KC[a.kind]+'22;color:'+T8KC[a.kind]+'">'+esc(a.kind)+'</span> '+esc(a.unit||'')+(a.bay?'<div class="note" style="margin:0">'+esc(bayShort(a.bay))+'</div>':'')+'</td>')};
-  var UG=t8Groups(D),uKeys=Object.keys(UG).sort();
+  if(D.units.length>1||A)h+='<div class="xsec"><span class="ic" style="background:#7b4fd6">🏢</span>Theo phòng / bộ phận<span class="ln"></span></div><div class="tw"><table><thead>'+T8TH+'</thead><tbody>'+D.units.map(function(a){return t8Row(a,esc(t8UName(a.key))+(a.people?' <small class="note" style="margin:0">· '+a.people+' người</small>':''),'',a.key)}).join('')+t8Row(T,'Σ '+esc(A?viewName(D.view).toUpperCase():'CỦA TÔI'),'','','sum s-ALL')+'</tbody></table></div>';
+  var oRow=function(a){return t8Row(a,esc(a.key)+(a.name?'<div class="note" style="margin:0">'+esc(a.name)+'</div>':''),a.key,a.u).replace('</td>','</td><td><span class="xtag" style="background:'+(T8KC[a.kind]||'#8a9bb5')+'22;color:'+(T8KC[a.kind]||'#8a9bb5')+'">'+esc(T8KN[a.kind]||a.kind)+'</span> '+esc(a.kind==='NT'?'':a.unit||'')+(a.bay?'<div class="note" style="margin:0">'+esc(bayShort(a.bay))+'</div>':'')+'</td>')};
+  var UG=t8Groups(D),uKeys=D.units.map(function(u){return u.key}).filter(function(k){return UG[k]||/^IBB\d$/.test(k)});uKeys.forEach(function(k){UG[k]=UG[k]||[]});
   h+='<div class="xsec"><span class="ic" style="background:#f3701f">👤</span>Chi tiết từng nhân viên theo phòng / đội'+(A?' (trong phòng: % TT thấp lên trước)':'')+'<span class="ln"></span></div>'+
    (uKeys.length>1?'<div class="xchips"><span class="xchip'+(!T8U?' on':'')+'" onclick="T8U=\'\';render()">Tất cả phòng</span>'+uKeys.map(function(k){return '<span class="xchip'+(T8U===k?' on':'')+'" onclick="T8U=\''+k+'\';render()">'+esc(t8UName(k))+' · '+UG[k].length+'</span>'}).join('')+'</div>':'')+
    '<div class="tw"><table><thead>'+T8TH.replace('<th>Người bán / đơn vị</th>','<th>Người bán</th><th>Bộ phận</th>')+'</thead><tbody>'+uKeys.filter(function(k){return !T8U||T8U===k}).map(function(k){var ua=D.units.filter(function(u){return u.key===k})[0];
-     return (ua&&uKeys.length>1?t8Row(ua,'Σ '+esc(t8UName(k)),'',k,'sum').replace('</td>','</td><td>'+UG[k].length+' người</td>'):'')+UG[k].map(oRow).join('')}).join('')+'</tbody></table></div>'+
+     return (ua&&uKeys.length>1?t8Row(ua,'Σ '+esc(t8UName(k)),'',k,'sum').replace('</td>','</td><td>'+UG[k].length+' người</td>'):'')+(!UG[k].length?'<tr><td colspan="11" class="note">Chưa có KH T-8 nào do phòng này bán trong 8 tháng</td></tr>':'')+UG[k].map(oRow).join('')}).join('')+'</tbody></table></div>'+
    '<div class="xbar" style="gap:8px;margin-top:6px"><button class="btn s" onclick="t8Xlsx()">⬇ Excel: từng nhân viên theo phòng + danh sách KH</button></div>';
   if(D.paidSrc&&isFull()){var P=D.paidSrc;h+='<div class="xsrc">Cách xác định "Đã TT" kỳ T'+D.kyM+': khớp DANH SÁCH CHI TIẾT KH <b>'+f0(P.DS)+'</b> · cột hóa đơn tồn '+f0(P.TON)+' · ngày LSTTT '+f0(P.NGAY)+' · cột kết quả thu '+f0(P.KQ)+(P.NONE?' · <b style="color:#d93838">không xác định được '+f0(P.NONE)+' (tính là tồn)</b>':'')+'</div>'}
+  if(D.diag&&isFull()){var G=D.diag,RS=G.roster||{},UM=G.unmatched||{};h+='<details class="xsrc"><summary><b>🔧 Kiểm tra nguồn T-8 (chỉ chủ web thấy)</b> — DS nhân sự: '+(RS.ok?esc(RS.sheet)+' · '+RS.n+' người · '+Object.keys(RS.count||{}).map(function(k){return esc(t8UName(k))+' '+RS.count[k]}).join(', '):'<b style="color:#d93838">'+esc(RS.msg||'chưa đọc được')+'</b>')+' · Ngoài DS (→ Ngoại tỉnh): '+f0(UM.n)+' người / '+f0(UM.kh)+' KH</summary>'+
+    '<div>Cột DS nhân sự: '+Object.keys(RS.cols||{}).map(function(k){return '<b>'+k+'</b> '+esc(RS.cols[k])}).join(' · ')+' (dòng tiêu đề '+(RS.headerRow||'?')+')</div>'+
+    '<div>Người bán không có trong DS nhân sự (nhiều KH nhất): '+(UM.top||[]).map(function(x){return esc(x[0])+' ('+x[1]+')'}).join(', ')+'</div>'+
+    '<div>Tiêu đề sheet T-8: '+(G.header||[]).map(function(x,i){return '<b>'+i+'</b>='+esc(x)}).join(' · ')+'</div></details>'}
   if(D.cols&&isFull())h+='<div class="xsrc">Cột web nhận ở sheet T-8: '+Object.keys(D.cols).map(function(k){return '<b>'+k+'</b> '+esc(D.cols[k])}).join(' · ')+'</div>';
   main.innerHTML=h}
-var T8U='';function t8UKey(r){return r.kind==='KTV'?(r.team||'KTV'):r.kind==='IBB'?(r.room||'IBB'):r.kind==='DVKH'?'DVKH':'KHÁC'}
-function t8UName(k){return /^IBB\d|^TKBT/.test(k)?'P. '+k:k==='KTV'?'KTV (chưa rõ đội)':k==='IBB'?'IBB (chưa rõ phòng)':k}
-function t8Groups(D){var g={};D.owners.forEach(function(a){var k=a.u||(a.kind==='KTV'?(a.unit||'KTV'):a.kind==='IBB'?(a.unit||'IBB'):a.kind==='DVKH'?'DVKH':'KHÁC');(g[k]=g[k]||[]).push(a)});
+var T8U='';function t8UKey(r){return r.kind==='KTV'?(r.team||'KTV'):r.kind==='IBB'?(r.room||'IBB'):r.kind==='DVKH'?'DVKH':r.kind==='NT'?'NGOAI_TINH':'KHÁC'}
+function t8UName(k){return /^IBB\d|^TKBT/.test(k)?'P. '+k:k==='KTV'?'KTV (chưa rõ đội)':k==='IBB'?'IBB (chưa rõ phòng)':k==='NGOAI_TINH'?'Ngoại tỉnh (DVKH cover)':k==='KHÁC'?'Khác (chưa xác định)':k}
+function t8Groups(D){var g={};D.owners.forEach(function(a){var k=a.u||(a.kind==='KTV'?(a.unit||'KTV'):a.kind==='IBB'?(a.unit||'IBB'):a.kind==='DVKH'?'DVKH':a.kind==='NT'?'NGOAI_TINH':'KHÁC');(g[k]=g[k]||[]).push(a)});
   Object.keys(g).forEach(function(k){g[k].sort(function(x,y){return (x.pct||0)-(y.pct||0)})});return g}
 function t8Filter(){var F=T8F;return T8D.rows.filter(function(r){
   if(F.st==='ton'&&r.paid)return false;if(F.st==='paid'&&!r.paid)return false;if(F.st==='kq'&&(r.paid||!r.kq))return false;if(F.st==='anh'&&(r.paid||!r.np))return false;if(F.st==='chuaxl'&&(r.paid||r.kq||r.np))return false;
   if(F.mo&&String(r.mo===null?'?':r.mo)!==F.mo)return false;if(F.o&&r.owner!==F.o)return false;
-  if(F.u){var u=r.kind==='KTV'?(r.team||'KTV'):r.kind==='IBB'?(r.room||'IBB'):r.kind==='DVKH'?'DVKH':'KHÁC';if(u!==F.u)return false}
-  if(F.q){var q=F.q.toUpperCase();if((r.hd+' '+r.ten+' '+r.owner).toUpperCase().indexOf(q)<0)return false}return true})}
+  if(F.u){if(t8UKey(r)!==F.u)return false}
+  if(F.q){var q=F.q.toUpperCase();if((r.hd+' '+r.ten+' '+r.owner+' '+(r.ownerName||'')).toUpperCase().indexOf(q)<0)return false}return true})}
 function renderT8ds(){if(t8Need())return;var D=T8D,F=T8F,L=t8Filter(),own={};D.rows.forEach(function(r){own[r.owner]=1});
   var stc=[['ton','Còn tồn'],['chuaxl','Tồn chưa xử lý'],['kq','Đã trả thông tin'],['anh','Có ảnh OS'],['paid','Đã TT'],['all','Tất cả']];
   var h='<div class="xchips">'+stc.map(function(s){return '<span class="xchip'+(F.st===s[0]?' on':'')+'" onclick="T8F.st=\''+s[0]+'\';render()">'+s[1]+'</span>'}).join('')+'</div>'+
@@ -1697,7 +1701,7 @@ function renderT8ds(){if(t8Need())return;var D=T8D,F=T8F,L=t8Filter(),own={};D.r
    '<div class="tools"><input class="xsearch" style="flex:1;margin:0" placeholder="Tìm SHĐ, tên KH, người bán…" value="'+esc(F.q)+'" onchange="T8F.q=this.value;render()">'+(Object.keys(own).length>1?'<select onchange="T8F.o=this.value;render()"><option value="">Mọi người bán</option>'+Object.keys(own).sort().map(function(o){return '<option'+(o===F.o?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select>':'')+'<button class="btn s" onclick="t8Xlsx(true)">⬇ Excel danh sách</button></div>'+
    (F.u?'<div class="xfil">🔎 Đang lọc bộ phận: <b>'+esc(F.u)+'</b><a onclick="T8F.u=\'\';render()">✕ Bỏ lọc</a></div>':'')+'<div class="note">'+L.length+' KH</div>';
   h+=L.slice(0,300).map(function(r){var k=r.kq;return '<div class="xkh" onclick="t8Open(\''+r.hd+'\')"><div class="r1"><span class="shd">'+esc(r.hd)+'</span><span class="nm">'+esc(r.ten)+'</span>'+(r.paid?'<span class="xos ok">Đã TT '+esc(r.paidStr)+'</span>':'<span class="xos bad">Tồn · '+fm(r.tien)+'</span>')+(r.mo!=null?'<span class="xos info">Tháng thứ '+r.mo+'</span>':'')+'</div>'+
-    '<div class="r2">Bán bởi <b>'+esc(r.owner)+'</b> ('+esc(r.kind)+(r.room?' '+r.room:r.team?' '+r.team:'')+') · ngày bán '+esc(r.saleStr||'—')+sd(r)+(r.cs?'<br>📞 Chăm sóc DVKH: '+esc(cut(r.cs,90)):'')+(k?'<br>📝 <b>'+esc(k.label)+'</b>'+(k.hen?' · hẹn '+esc(k.hen):'')+' · '+esc(cut(k.note,80))+' <i>('+esc(k.by)+' '+esc(k.at)+')</i>':'')+'</div>'+
+    '<div class="r2">Bán bởi <b>'+esc(r.owner)+'</b>'+(r.ownerName?' '+esc(r.ownerName):'')+' ('+esc(T8KN[r.kind]||r.kind)+(r.room?' '+r.room:r.team?' '+r.team:'')+') · ngày bán '+esc(r.saleStr||'—')+sd(r)+(r.cs?'<br>📞 Chăm sóc DVKH: '+esc(cut(r.cs,90)):'')+(k?'<br>📝 <b>'+esc(k.label)+'</b>'+(k.hen?' · hẹn '+esc(k.hen):'')+' · '+esc(cut(k.note,80))+' <i>('+esc(k.by)+' '+esc(k.at)+')</i>':'')+'</div>'+
     '<div class="r3">'+(r.np?'<span class="xos ok">📷 '+r.np+' ảnh</span>':'')+(!r.paid?'<button class="mini" onclick="event.stopPropagation();t8Up(\''+r.hd+'\')">📷 Up ảnh OS</button><button class="mini" onclick="event.stopPropagation();t8Open(\''+r.hd+'\')">📝 Trả thông tin</button>':'')+'</div></div>'}).join('')+(L.length>300?'<div class="note">Hiện 300/'+L.length+' — dùng bộ lọc hoặc ô tìm.</div>':'');
   main.innerHTML=h}
 function t8Find(hd){return T8D.rows.filter(function(r){return r.hd===hd})[0]}
@@ -1710,10 +1714,10 @@ function t8Save(hd){var b=document.getElementById('t8go');b.disabled=true;b.inne
   api('t8Result',[TOKEN,hd,t8st.value,t8note.value,t8hen.value],function(x){if(!x.ok){b.disabled=false;b.textContent='💾 Lưu thông tin';t8err.textContent=x.msg;return}var r=t8Find(hd);if(r)r.kq=x.kq;MYD=null;closeSheet();toast('✓ '+x.msg);render()},function(m){b.disabled=false;b.textContent='💾 Lưu thông tin';t8err.textContent=m})}
 function t8Xlsx(list){if(!T8D||!T8D.ok)return;var L=list?t8Filter():T8D.rows,fn='BILL_T8_'+eN(viewName()).replace(/[^A-Za-z0-9]+/g,'_')+'_'+new Date().toISOString().slice(0,10);
   var H=['SỐ HĐ','TÊN KH','NGƯỜI BÁN','BỘ PHẬN','PHÒNG/ĐỘI','BẦY','NGÀY BÁN','THÁNG THỨ','CƯỚC','TRẠNG THÁI','NGÀY TT','KẾT QUẢ NHẮC THU','HẸN TT','GHI CHÚ','NGƯỜI TRẢ','LÚC TRẢ','SỐ ẢNH OS','CHĂM SÓC DVKH'];
-  var D=L.map(function(r){var k=r.kq||{};return [r.hd,r.ten,r.owner,r.kind,r.room||r.team||'',bayShort(r.bayName||''),r.saleStr,r.mo,r.tien,r.paid?'ĐÃ TT':'TỒN',r.paidStr,k.label||'',k.hen||'',k.note||'',k.by||'',k.at||'',r.np||0,r.cs||'']});
-  var S=[['PHÒNG / ĐỘI','NGƯỜI BÁN','BỘ PHẬN','KH T-8','ĐÃ TT','TỒN','% TT','TIỀN TỒN','ĐÃ TRẢ TT','CÓ ẢNH','CHƯA XỬ LÝ']],UG=t8Groups(T8D);
-  Object.keys(UG).sort().forEach(function(k){var ua=T8D.units.filter(function(u){return u.key===k})[0];if(ua)S.push([t8UName(k),'Σ TỔNG PHÒNG ('+UG[k].length+' người)','',ua.n,ua.paid,ua.ton,ua.pct,ua.tienTon,ua.kq,ua.anh,ua.chuaXl]);
-    UG[k].forEach(function(a){S.push([t8UName(k),a.key,a.kind+' '+(a.unit||''),a.n,a.paid,a.ton,a.pct,a.tienTon,a.kq,a.anh,a.chuaXl])})});
+  var D=L.map(function(r){var k=r.kq||{};return [r.hd,r.ten,r.owner+(r.ownerName?' - '+r.ownerName:''),T8KN[r.kind]||r.kind,t8UName(t8UKey(r)),bayShort(r.bayName||''),r.saleStr,r.mo,r.tien,r.paid?'ĐÃ TT':'TỒN',r.paidStr,k.label||'',k.hen||'',k.note||'',k.by||'',k.at||'',r.np||0,r.cs||'']});
+  var S=[['PHÒNG / ĐỘI','NGƯỜI BÁN','TÊN NV','BỘ PHẬN','KH T-8','ĐÃ TT','TỒN','% TT','TIỀN TỒN','ĐÃ TRẢ TT','CÓ ẢNH','CHƯA XỬ LÝ']],UG=t8Groups(T8D);
+  Object.keys(UG).sort().forEach(function(k){var ua=T8D.units.filter(function(u){return u.key===k})[0];if(ua)S.push([t8UName(k),'Σ TỔNG PHÒNG ('+UG[k].length+' người)','','',ua.n,ua.paid,ua.ton,ua.pct,ua.tienTon,ua.kq,ua.anh,ua.chuaXl]);
+    UG[k].forEach(function(a){S.push([t8UName(k),a.key,a.name||'',(T8KN[a.kind]||a.kind)+' '+(a.kind==='NT'?'':a.unit||''),a.n,a.paid,a.ton,a.pct,a.tienTon,a.kq,a.anh,a.chuaXl])})});
   var U=[['ĐƠN VỊ','KH T-8','ĐÃ TT','TỒN','% TT','TIỀN TỒN','ĐÃ TRẢ TT','CÓ ẢNH','CHƯA XỬ LÝ']].concat(T8D.units.map(function(a){return [a.key,a.n,a.paid,a.ton,a.pct,a.tienTon,a.kq,a.anh,a.chuaXl]}));
   loadXlsx(function(err){if(err||!window.XLSX){var csv='﻿'+[H].concat(D).map(function(x){return x.map(function(v){v=String(v==null?'':v);return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')}).join('\n');var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=fn+'.csv';a.click();return}
     var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(U),'THEO_PHONG');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(S),'THEO_NGUOI_BAN');var ws=XLSX.utils.aoa_to_sheet([H].concat(D));ws['!autofilter']={ref:'A1:R'+(D.length+1)};XLSX.utils.book_append_sheet(wb,ws,'DANH_SACH');XLSX.writeFile(wb,fn+'.xlsx');toast('✓ Đã xuất '+D.length+' KH T-8')})}
