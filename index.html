@@ -11,7 +11,7 @@
 <script>
 /* V1.6 — Khi mở từ trang tĩnh (không phải script.google.com), giả lập google.script.run bằng fetch tới API.
    credentials:'omit' => không gửi cookie Google => không dính lỗi nhiều tài khoản. */
-var WEB_VER='V3.0';
+var WEB_VER='V3.2';
 var API_RETRY={boot:1,ping:1,getReport:1,getDetail:1,getPhotoBoard:1,getPhoto:1,adminListUsers:1,adminLog:1};
 var API_URL='https://script.google.com/macros/s/AKfycbx6UBTG9PA8eRusWjrglhudlh9ejy02jBnatXJNo_ySonm4pUUQ8Cz9zGv0h_Zp9bl9/exec';
 (function(){
@@ -465,6 +465,7 @@ td.ttw{color:#f08a00;font-weight:800}td.ttr{color:#e0533d;font-weight:800}
 .ttcf{position:fixed;top:-12px;width:9px;height:14px;border-radius:2px;z-index:9999;animation:ttfall 2s ease-in forwards}@keyframes ttfall{to{transform:translateY(105vh) rotate(720deg);opacity:.3}}
 body.night .ttnn i{background:rgba(255,255,255,.08)}body.night .ttpick label{border-color:rgba(255,255,255,.18)}
 @media(max-width:640px){.tthero{flex-direction:column;text-align:center}.tth-c{justify-content:center}.ttnn>.br{grid-template-columns:1fr 1fr 34px}}
+.rmkq{display:flex;flex-direction:column;gap:7px}.rmkq label{border:1.5px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:12px;padding:10px 12px;font-weight:800;font-size:13px;cursor:pointer;color:var(--c);background:color-mix(in srgb,var(--c) 6%,transparent);transition:.15s}.rmkq label.on{background:var(--c);color:#fff;box-shadow:0 8px 18px -10px var(--c)}
 </style>
 </head>
 <body class="dark">
@@ -801,7 +802,8 @@ function cleanClone(doc){try{doc.body.classList.remove('night');doc.body.classLi
   var win=doc.defaultView,all=doc.querySelectorAll('#exp *, #exp, #xp *, #xp, #xpr *, #xpr');
   [].forEach.call(all,function(el){var cs=win.getComputedStyle(el);
     CPROPS.forEach(function(p){var v=cs[p];if(v&&BADC.test(v))el.style[p]=p==='color'||p==='fill'?'#1d3557':p==='backgroundColor'?'transparent':'#dfe5ee'});
-    if(BADC.test(cs.backgroundImage))el.style.backgroundImage='none';if(BADC.test(cs.boxShadow))el.style.boxShadow='none';if(BADC.test(cs.textShadow))el.style.textShadow='none';
+    var bi=cs.backgroundImage;if(bi&&bi!=='none'){var rc=el.getBoundingClientRect();   /* V3.1: nền gradient trên phần tử 0px (thanh 0%) → html2canvas lỗi createPattern */
+      if(BADC.test(bi)||rc.width<1||rc.height<1||/(^|\s)0(px|%)?(\s|$)/.test(cs.backgroundSize)||doc.__noBg&&/gradient/.test(bi))el.style.backgroundImage='none'}if(BADC.test(cs.boxShadow))el.style.boxShadow='none';if(BADC.test(cs.textShadow))el.style.textShadow='none';
     if(cs.backdropFilter&&cs.backdropFilter!=='none')el.style.backdropFilter='none';if(cs.webkitBackdropFilter&&cs.webkitBackdropFilter!=='none')el.style.webkitBackdropFilter='none'})}catch(e){}}
 /* Đổi mọi màu kiểu mới về rgba() mà html2canvas hiểu: color(srgb …), color(display-p3 …), oklch/oklab/lab/lch/color-mix (xấp xỉ) */
 function fixCol(v){if(typeof v!=='string'||!BADC.test(v))return v;
@@ -810,10 +812,11 @@ function fixCol(v){if(typeof v!=='string'||!BADC.test(v))return v;
     var c=function(x){return Math.max(0,Math.min(255,Math.round(n(x)*255)))};return 'rgba('+c(r)+','+c(g)+','+c(b)+','+(a===undefined?1:Math.max(0,Math.min(1,n(a))))+')'});
   var guard=0;while(BADC.test(v)&&guard++<20)v=v.replace(/(color-mix|oklch|oklab|lab|lch|color)\((?:[^()]|\([^()]*\))*\)/i,'rgba(120,130,150,1)');
   return v}
-function h2c(el,o){o.onclone=function(doc){cleanClone(doc)};o.ignoreElements=function(n){return n.id==='net'||n.id==='xpbar'||n.id==='xnet'||n.id==='xsr'};
+function h2c(el,o,retry){o.onclone=function(doc){doc.__noBg=!!retry;cleanClone(doc)};o.ignoreElements=function(n){return n.id==='net'||n.id==='xpbar'||n.id==='xnet'||n.id==='xsr'};
   var G=window.getComputedStyle,P=function(cs){return new Proxy(cs,{get:function(t,k){var v=t[k];if(typeof v==='function')return k==='getPropertyValue'?function(x){return fixCol(t.getPropertyValue(x))}:v.bind(t);return fixCol(v)}})};
   window.getComputedStyle=function(e,p){return P(G.call(window,e,p))};var done=function(){window.getComputedStyle=G};
-  try{return html2canvas(el,o).then(function(c){done();return c},function(e){done();throw e})}catch(e){done();throw e}}
+  var again=function(e){done();if(retry)throw e;return h2c(el,o,1)};   /* lỗi lạ → chụp lại 1 lần, bỏ mọi nền gradient */
+  try{return html2canvas(el,o).then(function(c){done();return c},again)}catch(e){return again(e)}}
 function exportImg(){if(!window.html2canvas){loadH2C(exportImg);return}
   busy(true);var tab=((nav.querySelector('.xleaf.on span:nth-child(2)')||{}).textContent)||'';var w=document.createElement('div');w.id='exp';
   w.innerHTML='<div class="exh"><b>PHÒNG TKBT · FPT TELECOM PHÚ YÊN — '+esc(tab.toUpperCase())+'</b><span>'+esc(hsub.textContent)+' · Xuất bởi '+esc(REP.user.u)+'</span></div>'+main.innerHTML;
@@ -976,10 +979,10 @@ function rmOpen(k){var r=rmRow(k);if(!r){closeSheet();return}RMX=r;var A=isAdmin
   var h='<h3>'+esc(r.shd)+' · '+esc(r.ten)+'</h3><span class="xtag t-'+r.bucket+'">'+BKN[r.bucket]+'</span> '+osBadge(r)+
    '<div class="xrow" style="margin-top:12px"><div class="k">Địa chỉ</div><div class="v">'+esc(r.dc||'—')+'</div>'+(r.duong||r.tap?'<div class="k">📍 Vị trí</div><div class="v">'+esc([r.duong,r.tap?'Tập điểm '+r.tap:''].filter(String).join(' · '))+'</div>':'')+'<div class="k">KTV phụ trách</div><div class="v">'+esc(r.ktv||'—')+'</div><div class="k">Bầy / QLKV</div><div class="v">'+esc(r.bayName||'—')+' · '+esc(r.qlkv||'—')+'</div>'+
    '<div class="k">Thời gian YC</div><div class="v">'+esc(r.ych||'—')+' · '+esc(r.kyLbl||'')+'</div><div class="k">Nguồn / Gói hủy</div><div class="v">'+esc(r.nguon||'—')+' · '+esc(r.dv||'—')+'</div>'+(r.tuoi?'<div class="k">Tuổi HĐ khi YC</div><div class="v">'+esc(r.tuoi)+(+r.tuoi<12?' <span class="r">(&lt;12 tháng)</span>':'')+'</div>':'')+(r.sale?'<div class="k">Sale / phòng</div><div class="v">'+esc(r.sale)+' · '+esc(r.pb||'')+'</div>':'')+'<div class="k">Nội dung tiếp nhận</div><div class="v" style="font-weight:500">'+esc(r.noiDung||'—')+'</div><div class="k">Nguyên nhân</div><div class="v">'+esc(r.nn||'—')+'</div><div class="k">Phương án CS</div><div class="v" style="font-weight:500">'+esc(r.phuongAn||'—')+'</div><div class="k">Kết quả DVKH</div><div class="v">'+esc(r.kq||'chưa có')+'</div>'+
-   '<div class="k">OS theo DVKH</div><div class="v">'+esc([r.osBy,r.ngayOS,r.ttOS].filter(Boolean).join(' · ')||'—')+(r.anhSrc?' · có ảnh DVKH':'')+'</div></div>';
+   '<div class="k">OS theo DVKH</div><div class="v">'+esc([r.osBy,r.ngayOS,r.ttOS].filter(Boolean).join(' · ')||'—')+(r.anhSrc?' · có ảnh DVKH':'')+'</div>'+(r.osKq||r.osNote?'<div class="k">Kết quả onsite (Dataweb)</div><div class="v"><b>'+esc(r.osKq||'—')+'</b>'+(r.kqLech?' <span class="r">(ngoài 5 mục chuẩn)</span>':r.result&&r.result.src==='file'?' <span class="xos">sửa trực tiếp trên Dataweb</span>':'')+(r.osNote?'<br><span style="font-weight:500">'+esc(r.osNote)+'</span>':'')+'</div>':'')+'</div>';
   h+='<div class="xsec" style="margin-top:16px"><span class="ic" style="background:#f3701f">📷</span>OS trên web<span class="ln"></span></div>';
   h+=r.assign?'<div class="xtl"><div class="ev"><div class="t">'+esc(r.assign.at)+' · '+esc(r.assign.by)+'</div>Giao OS cho <b>'+esc(r.assign.ktv)+'</b>'+(r.assign.han?' · hạn '+esc(r.assign.han):'')+(r.assign.note?'<br>'+esc(r.assign.note):'')+'</div>'+
-   r.hist.map(function(x){return '<div class="ev"><div class="t">'+esc(x.at)+' · '+esc(x.by)+'</div>Kết quả: <b>'+esc(RMD.status[x.st]||x.st)+'</b>'+(x.cause?' · '+esc(x.cause):'')+'<br>'+esc(x.note)+'</div>'}).join('')+'</div>':'<div class="note">Chưa giao OS trên web.</div>';
+   r.hist.map(function(x){return '<div class="ev"><div class="t">'+esc(x.at)+' · '+esc(x.by)+'</div>Kết quả: <b>'+esc(x.kqOs||RMD.status[x.st]||x.st)+'</b>'+(x.cause?' · '+esc(x.cause):'')+'<br>'+esc(x.note)+'</div>'}).join('')+'</div>':'<div class="note">Chưa giao OS trên web.</div>';
   h+='<div class="th" id="rmth">'+r.photos.map(function(p){return '<img data-pid="'+p.id+'" title="'+esc(p.at+' · '+p.by)+'" onclick="viewPhoto(\''+p.id+'\',\''+r.shd+'\')">'}).join('')+'</div>';
   var canDo=A||r.ktv===me||(r.assign&&r.assign.ktv===me);
   h+='<div class="xbrow">'+(canDo?'<button class="xbtn" onclick="rmUp()">📷 Up ảnh OS'+(r.n?' ('+r.n+')':'')+'</button>':'')+(canDo?'<button class="xbtn nv" onclick="rmResForm()">✅ Trả kết quả</button>':'')+'</div>'+
@@ -993,12 +996,13 @@ function rmAsForm(){var r=RMX,ks=RMD.ktvList.slice();if(r.ktv&&ks.indexOf(r.ktv)
    '<div class="xbrow"><button class="xbtn" id="fgo" onclick="rmAsSend()">Giao OS</button><button class="xbtn sec" onclick="rmOpen(\''+r.shd+'\')">Quay lại</button></div>')}
 function rmAsSend(){fgo.disabled=true;var k=RMX.shd;call('rmAssign',[TOKEN,k,fk.value,fh.value,fn.value],function(x){if(!x.ok){fgo.disabled=false;alert(x.msg);return}toast('Đã giao OS '+k+' cho '+fk.value);RMD=null;loadRm(function(){render();rmOpen(k)})})}
 var RSEL='';
-function rmResForm(){var r=RMX;if(!r.n){alert('Cần up ít nhất 1 ảnh OS tại nhà KH trước khi trả kết quả.');rmUp();return}RSEL=(r.result&&r.result.st)||'';
-  sheet('<h3>Trả kết quả OS · '+esc(r.shd)+'</h3><div class="note">'+esc(r.ten)+' · đã có '+r.n+' ảnh OS</div>'+Object.keys(RMD.status).map(function(k){return '<div class="xradio'+(RSEL===k?' on':'')+'" onclick="RSEL=\''+k+'\';[].forEach.call(document.querySelectorAll(\'.xradio\'),function(e){e.classList.remove(\'on\')});this.classList.add(\'on\')"><i></i>'+RMD.status[k]+'</div>'}).join('')+
+var RMKQC={'ĐỒNG Ý SD TIẾP':'#12a150','CHƯA GẶP ĐƯỢC':'#f08a00'};
+function rmResForm(){var r=RMX;if(!r.n){alert('Cần up ít nhất 1 ảnh OS tại nhà KH trước khi trả kết quả.');rmUp();return}var L=RMD.kqOs||[];RSEL=(r.result&&r.result.kqOs)||r.osKq||'';if(L.indexOf(RSEL)<0)RSEL='';
+  sheet('<h3>Trả kết quả OS · '+esc(r.shd)+'</h3><div class="note">'+esc(r.ten)+' · đã có '+r.n+' ảnh OS · kết quả ghi vào sheet <b>Dataweb</b> file RM</div><div class="xfld"><label>Kết quả onsite <span style="color:#d93838">*</span></label><div class="rmkq">'+L.map(function(k){var c=RMKQC[k]||'#e0533d';return '<label style="--c:'+c+'" class="'+(RSEL===k?'on':'')+'" onclick="RSEL=this.dataset.v;[].forEach.call(this.parentNode.children,function(e){e.classList.remove(\'on\')});this.classList.add(\'on\')" data-v="'+esc(k)+'">'+(c==='#12a150'?'✅ ':c==='#f08a00'?'🚪 ':'⚠️ ')+esc(k)+'</label>'}).join('')+'</div></div>'+
    '<div class="xfld"><label>Nguyên nhân (theo KH)</label><input id="fc" value="'+esc(r.nn||'')+'"></div><div class="xfld"><label>Ghi chú kết quả <span style="color:#d93838">*</span></label><textarea id="fn" placeholder="KH phản hồi gì, đã tư vấn gì, hẹn gì…"></textarea></div>'+
    '<div class="xbrow"><button class="xbtn" id="fgo" onclick="rmResSend()">Lưu kết quả</button><button class="xbtn sec" onclick="rmOpen(\''+r.shd+'\')">Quay lại</button></div>')}
-function rmResSend(){if(!RSEL){alert('Chọn kết quả OS');return}if(!fn.value.trim()){alert('Nhập ghi chú kết quả');return}fgo.disabled=true;var k=RMX.shd;
-  call('rmResult',[TOKEN,k,RSEL,fc.value,fn.value],function(x){if(!x.ok){fgo.disabled=false;alert(x.msg);return}toast('Đã lưu kết quả OS '+k);RMD=null;loadRm(function(){render();rmOpen(k)})})}
+function rmResSend(){if(!RSEL){alert('Chọn kết quả onsite');return}if(!fn.value.trim()){alert('Nhập ghi chú kết quả');return}fgo.disabled=true;var k=RMX.shd;
+  fgo.innerHTML='<i class="spin"></i>Đang lưu & ghi Dataweb…';call('rmResult',[TOKEN,k,RSEL,fc.value,fn.value],function(x){if(!x.ok){fgo.disabled=false;fgo.textContent='Lưu kết quả';alert(x.msg);return}toast((x.wb?'✓ ':'⚠ ')+(x.msg||'Đã lưu kết quả OS '+k));RMD=null;loadRm(function(){render();rmOpen(k)})})}
 
 /* ---------- CẤU HÌNH NGUỒN RM (chỉ OWNER) ---------- */
 function renderRmCfg(){main.innerHTML='<div class="xsrc">Đang đọc cấu hình…</div>';call('getRmConfig',[TOKEN],function(c){
@@ -1021,10 +1025,10 @@ function rmCfgSave(){if(!cl.value.trim()){alert('Dán link Google Sheet RM');ret
   function size(){W=cv.width=innerWidth*DPR;H=cv.height=innerHeight*DPR;cv.style.width=innerWidth+'px';cv.style.height=innerHeight+'px'}
   function init(){size();var n=Math.max(22,Math.min(70,Math.round(innerWidth*innerHeight/26000)));N=[];
     for(var i=0;i<n;i++){var big=Math.random()<.16;N.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.22*DPR,vy:(Math.random()-.5)*.22*DPR,r:(big?4.2:1.8+Math.random()*1.4)*DPR,c:i%5,big:big,ph:Math.random()*6.28,ring:big&&Math.random()<.6})}}
-  var LT=0;function frame(t){if(!reduce&&t&&t-LT<31){if(!document.hidden)requestAnimationFrame(frame);return}LT=t||0;var login=document.body.classList.contains('dark'),night=document.body.classList.contains('night'),dark=login||night,P=dark?DARK:LIGHT,la=dark?.20:.16,da=dark?.85:.6,max=150*DPR;ctx.clearRect(0,0,W,H);
+  var LT=0;function frame(t){if(!reduce&&t&&t-LT<31){if(!document.hidden)requestAnimationFrame(frame);return}var DT=LT&&t?Math.min(3,(t-LT)/16.7):1;LT=t||0;var login=document.body.classList.contains('dark'),night=document.body.classList.contains('night'),dark=login||night,P=dark?DARK:LIGHT,la=dark?.20:.16,da=dark?.85:.6,max=150*DPR;ctx.clearRect(0,0,W,H);
     for(var i=0;i<N.length;i++){var a=N[i];for(var j=i+1;j<N.length;j++){var b=N[j],dx=a.x-b.x,dy=a.y-b.y,d=Math.sqrt(dx*dx+dy*dy);
       if(d<max){var c=P[a.c];ctx.strokeStyle='rgba('+c[0]+','+c[1]+','+c[2]+','+(la*(1-d/max)).toFixed(3)+')';ctx.lineWidth=1*DPR;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}}}
-    for(var k=0;k<N.length;k++){var p=N[k],c=P[p.c];if(!reduce){var sp=login?1:.5;p.x+=p.vx*sp;p.y+=p.vy*sp;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1}
+    for(var k=0;k<N.length;k++){var p=N[k],c=P[p.c];if(!reduce){var sp=(login?1:.8)*DT;p.x+=p.vx*sp;p.y+=p.vy*sp;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1}
       var pulse=p.big?1+.18*Math.sin((t||0)/900+p.ph):1;
       if(p.big){var g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*5*pulse);g.addColorStop(0,'rgba('+c[0]+','+c[1]+','+c[2]+','+(da*.45)+')');g.addColorStop(1,'rgba('+c[0]+','+c[1]+','+c[2]+',0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,p.r*5*pulse,0,6.283);ctx.fill()}
       if(p.ring){ctx.strokeStyle='rgba('+c[0]+','+c[1]+','+c[2]+','+(da*.5)+')';ctx.lineWidth=1*DPR;ctx.beginPath();ctx.ellipse(p.x,p.y,p.r*2.6,p.r*1.1,-.5,0,6.283);ctx.stroke()}
