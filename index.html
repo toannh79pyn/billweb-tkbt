@@ -11,7 +11,7 @@
 <script>
 /* V1.6 — Khi mở từ trang tĩnh (không phải script.google.com), giả lập google.script.run bằng fetch tới API.
    credentials:'omit' => không gửi cookie Google => không dính lỗi nhiều tài khoản. */
-var WEB_VER='V3.6';
+var WEB_VER='V3.7';
 var API_RETRY={boot:1,ping:1,getReport:1,getDetail:1,getPhotoBoard:1,getPhoto:1,adminListUsers:1,adminLog:1};
 var API_URL='https://script.google.com/macros/s/AKfycbx6UBTG9PA8eRusWjrglhudlh9ejy02jBnatXJNo_ySonm4pUUQ8Cz9zGv0h_Zp9bl9/exec';
 (function(){
@@ -518,6 +518,13 @@ body.night .xpopb{background:#10203d}body.night .xpopb h4{color:#fff}body.night 
 .uphist>div{max-height:170px!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:4px}.uh{word-break:break-word}
 body.night .aschip{background:#0f1c33;border-color:#1f2e4a;color:#c7d2e4!important}body.night .aschip.on{background:#f3701f;border-color:#f3701f}body.night .uhbox{background:#0f1c33;border-color:#1f2e4a;color:#c7d2e4}
 .lkact{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:12px;border-radius:16px;background:linear-gradient(135deg,#fff3e8,#fff);border:1px solid #ffd9bd}.lkact .xbtn{padding:13px;font-size:14.5px}body.night .lkact{background:#13233f;border-color:#1f2e4a}
+.xboot{position:fixed;inset:0;z-index:240;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(243,245,249,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}.xboot.on{display:flex}
+.xbc{width:min(320px,100%);background:#fff;border-radius:22px;padding:22px 20px 18px;text-align:center;box-shadow:0 24px 60px rgba(3,10,30,.22);animation:xpin .35s cubic-bezier(.2,1.4,.4,1)}
+.xbring{position:relative;width:64px;height:64px;margin:0 auto 12px}.xsp.xl{display:block;width:64px;height:64px;-webkit-mask:radial-gradient(circle,transparent 25px,#000 26px);mask:radial-gradient(circle,transparent 25px,#000 26px)}
+.xbring span{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:14px;color:var(--navy)}
+.xbc b{display:block;font-size:15px;color:var(--navy);min-height:20px}.xbc small{display:block;font-size:11.5px;color:#8a97ab;margin-top:8px}
+.xbbar{height:6px;border-radius:99px;background:#eef1f6;overflow:hidden;margin-top:12px}.xbbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#f3701f,#ffd23f,#12a150);transition:width .4s}
+body.night .xboot{background:rgba(8,18,38,.55)}body.night .xbc{background:#10203d}body.night .xbc b,body.night .xbring span{color:#fff}body.night .xbbar{background:#16294b}
 </style>
 </head>
 <body class="dark">
@@ -582,6 +589,7 @@ body.night .aschip{background:#0f1c33;border-color:#1f2e4a;color:#c7d2e4!importa
   <details class="upold" id="upoldw"><summary id="upolds">Ảnh đã lưu</summary><div class="th" id="upold"></div></details>
 </div></div>
 <div class="xpop" id="xpop"><div class="xpopb" id="xpopb"></div></div>
+<div class="xboot" id="xboot"><div class="xbc"><div class="xbring"><i class="xsp xl"></i><span id="xbpct">0%</span></div><b id="xbt">Đang kết nối máy chủ…</b><div class="xbbar"><i id="xbbi"></i></div><small id="xbs">Lần mở đầu trong ngày có thể mất vài giây</small></div></div>
 <div class="xwait" id="xwait"><i class="xsp"></i><span id="xwaitt">Đang xử lý…</span></div>
 <div class="xsheetbg" id="xsheetbg" onclick="if(event.target===this)closeSheet()"><div class="xsheet" id="xsheet"></div></div>
 <div class="xtoast" id="xtoast"></div>
@@ -618,10 +626,17 @@ function whenReady(f){if(document.readyState==='loading')document.addEventListen
 function warmUp(){try{google.script.run.withSuccessHandler(function(){}).withFailureHandler(function(){}).ping()}catch(e){}}
 var SNAP_AT=0,SNAP_TOUCH=0;
 /* Gộp 1 lượt gọi: Báo cáo + Việc của tôi (trước là 2 lượt nối tiếp) */
-function firstLoad(){var role=(USER&&USER.role)||(function(){try{return sessionStorage.getItem('bw_r')}catch(e){return ''}})()||'',wantMy=!/^(OWNER|ADMIN)$/.test(role);
-  api('boot',[TOKEN,VIEW,wantMy],function(x){var y=scrollY,bg=SNAP_AT&&SNAP_TOUCH>SNAP_AT;if(x.my){x.my._v=VIEW;x.my._at=Date.now();MYD=x.my}
+/* V3.7: màn chờ lần mở web đầu tiên (đăng nhập xong / mở lại tab) */
+var XB=null,XBM=['Đang kết nối máy chủ…','Đang tải số liệu Bill…','Đang tổng hợp Việc hôm nay…','Đang đối chiếu RM & T-8…','Sắp xong rồi, chờ chút nhé…'];
+function bootUI(on,soft){var o=document.getElementById('xboot');if(!o)return;clearInterval(XB);document.body.classList.toggle('wait',!!on);
+  if(!on){var w=document.getElementById('xwait');if(w&&w._boot){w.classList.remove('on');w._boot=0}if(o.classList.contains('on')){xbbi.style.width='100%';xbpct.textContent='100%';xbt.textContent='Xong! ✓';setTimeout(function(){o.classList.remove('on')},250)}return}
+  if(soft){var w=document.getElementById('xwait');if(w){xwaitt.textContent='Đang cập nhật số liệu mới nhất…';w.classList.add('on');w._boot=1}return}
+  var t0=Date.now();o.classList.add('on');xbt.textContent=XBM[0];
+  XB=setInterval(function(){var s=(Date.now()-t0)/1000,p=Math.min(95,Math.round(100*(1-Math.exp(-s/4))));xbbi.style.width=p+'%';xbpct.textContent=p+'%';xbt.textContent=XBM[Math.min(XBM.length-1,Math.floor(s/2.2))]},200)}
+function firstLoad(){bootUI(true,!!SNAP_AT);var role=(USER&&USER.role)||(function(){try{return sessionStorage.getItem('bw_r')}catch(e){return ''}})()||'',wantMy=!/^(OWNER|ADMIN)$/.test(role);
+  api('boot',[TOKEN,VIEW,wantMy],function(x){bootUI(false);var y=scrollY,bg=SNAP_AT&&SNAP_TOUCH>SNAP_AT;if(x.my){x.my._v=VIEW;x.my._at=Date.now();MYD=x.my}
     if(bg){REP=x.rep;toast('Đã cập nhật số liệu mới nhất — mở lại mục để xem');SNAP_AT=0;snap();return}
-    onRep(x.rep);if(SNAP_AT)scrollTo(0,y);SNAP_AT=0;snap()},function(){refresh(false)})}
+    onRep(x.rep);if(SNAP_AT)scrollTo(0,y);SNAP_AT=0;snap()},function(){bootUI(false);refresh(false)})}
 /* Bản lưu tạm trong phiên (chỉ tab này, xóa khi đăng xuất/đóng tab): tải lại trang hiện ngay số liệu cũ, rồi tự cập nhật */
 function snap(){try{sessionStorage.setItem('bw_snap',JSON.stringify({at:Date.now(),v:VIEW,rep:REP,my:MYD&&MYD._v===VIEW?MYD:null}))}catch(e){try{sessionStorage.removeItem('bw_snap')}catch(_){}}}
 function fromSnap(){try{var s=JSON.parse(sessionStorage.getItem('bw_snap')||'null');if(!s||!s.rep||Date.now()-s.at>30*60000)return false;VIEW=s.v||VIEW;if(s.my){s.my._at=Date.now();MYD=s.my}onRep(s.rep);SNAP_AT=Date.now();
