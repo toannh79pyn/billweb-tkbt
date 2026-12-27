@@ -11,7 +11,7 @@
 <script>
 /* V1.6 — Khi mở từ trang tĩnh (không phải script.google.com), giả lập google.script.run bằng fetch tới API.
    credentials:'omit' => không gửi cookie Google => không dính lỗi nhiều tài khoản. */
-var WEB_VER='V4.6';
+var WEB_VER='V4.8';
 var API_RETRY={boot:1,ping:1,getReport:1,getDetail:1,getPhotoBoard:1,getPhoto:1,adminListUsers:1,adminLog:1};
 var API_URL='https://script.google.com/macros/s/AKfycbx6UBTG9PA8eRusWjrglhudlh9ejy02jBnatXJNo_ySonm4pUUQ8Cz9zGv0h_Zp9bl9/exec';
 (function(){
@@ -20,13 +20,14 @@ var API_URL='https://script.google.com/macros/s/AKfycbx6UBTG9PA8eRusWjrglhudlh9e
   if(k==='withSuccessHandler')return function(f){return mk({ok:f,err:h.err})};
   if(k==='withFailureHandler')return function(f){return mk({ok:h.ok,err:f})};
   return function(){var a=[].slice.call(arguments),n=0;
+   if(window.HX&&window.HX.to&&!/^(get|boot|lookup|list|login|logout|ping)/i.test(k)){setTimeout(function(){h.err&&h.err(new Error('Đang xem dữ liệu LỊCH SỬ ('+window.HX.to.split('-').reverse().join('/')+') — chỉ xem. Bấm "Về Realtime" để cập nhật / up ảnh / trả kết quả.'))},0);return}
    (function go(){if(k==='uploadPhoto'){/* V1.9.5: KHÔNG dùng XHR.upload.onprogress (làm trình duyệt gửi preflight OPTIONS → Apps Script từ chối → "Mất kết nối"). Dùng fetch như cũ + thanh % ước lượng theo dung lượng. */
      var body=JSON.stringify({fn:k,args:a}),est=Math.max(1500,body.length/120),t0=Date.now(),tm=setInterval(function(){var p=Math.min(.92,(Date.now()-t0)/est);window.__upProg&&window.__upProg(p,p>=.92)},200);
      fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body,credentials:'omit',redirect:'follow'})
      .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
      .then(function(x){clearInterval(tm);window.__upProg&&window.__upProg(1,true);if(x.ok){h.ok&&h.ok(x.r)}else{h.err&&h.err(new Error(x.e))}})
      /* không tự gửi lại để tránh trùng ảnh */.catch(function(e){clearInterval(tm);h.err&&h.err(new Error('Mất kết nối khi tải ảnh — kiểm tra sóng rồi bấm Lưu ảnh lại.'))});return}
-    fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:k,args:a}),credentials:'omit',redirect:'follow'})
+    fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:k,args:a,hx:(window.HX&&window.HX.to&&/^(get|boot|lookup|list)/.test(k)&&k!=='getHistInfo')?{from:window.HX.from,to:window.HX.to}:undefined}),credentials:'omit',redirect:'follow'})
     .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
     .then(function(x){if(x.ok){h.ok&&h.ok(x.r)}else{h.err&&h.err(new Error(x.e))}})
     .catch(function(e){if(API_RETRY[k]&&++n<2)return setTimeout(go,1500);h.err&&h.err(new Error('Không kết nối được máy chủ, kiểm tra mạng rồi thử lại.'))})})()}
@@ -594,6 +595,10 @@ body.night .rp,body.night .rtw,body.night .rch>div{background:#10203d;border-col
 .xnavsep{height:1px;background:rgba(255,255,255,.12);margin:6px 10px}
 .kvn{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}.kvn:hover{filter:brightness(.95);outline:2px solid #f3701f;outline-offset:-2px}.rti.kvn{text-decoration:none}
 .lk3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.lk3 .lkb{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;margin:0}.lk3 .lkb small{font-size:10.5px;font-weight:600;opacity:.85}.lk3 .lkb[disabled]{background:#c9d2de!important;color:#5b6b84;cursor:not-allowed}
+.hxb{background:#fff;border:1px solid #dbe4f0;border-radius:14px;padding:10px 14px;margin-bottom:12px;box-shadow:0 6px 18px -14px #0b2e59}.hxb.on{background:linear-gradient(90deg,#fff4e6,#fff);border-color:#f3a35c}
+.hxr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.hxi{font-size:22px}.hxt{flex:1;min-width:200px}.hxt b{display:block;color:#0b2e59;font-size:14.5px}.hxt small{color:#6b7b93;font-size:12px}.hxb.on .hxt small{color:#c4560e;font-weight:700}
+.hxp{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.hxf{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px}.hxf label{display:flex;flex-direction:column;font-size:11.5px;font-weight:700;color:#5b6b84;gap:3px}.hxf input,.hxf select{border:1px solid #cfd9e6;border-radius:9px;padding:7px 9px;font:inherit;font-size:13px}.hxn{font-size:12px;color:#6b7b93;margin-top:8px}
+body.night .hxb{background:#10203d;border-color:#1f2e4a}body.night .hxt b{color:#fff}
 </style>
 </head>
 <body class="dark">
@@ -1489,11 +1494,13 @@ function rmAggC(rows){var a={phatSinh:0,dangXuLy:0,dungTiep:0,choThanhLy:0,daKho
 function rmGroupC(rows,fn){var g={},o=[];rows.forEach(function(r){var k=fn(r)||'(chưa rõ)';if(!g[k]){g[k]=[];o.push(k)}g[k].push(r)});return o.map(function(k){var a=rmAggC(g[k]);a.key=k;return a})}
 function applyRmView(){if(!RMD||RMD.err)return;if(!RMD.allRows){RMD.allRows=RMD.rows;RMD.allAgg=RMD.agg;RMD.allKtv=RMD.byKtv;RMD.allCauses=RMD.causes}
   var v=isFull()?VIEW:'ALL',rows=RMD.allRows.filter(function(r){return v==='ALL'||(v==='TKBT'?!!BAY_T[r.dt]:/^TKBT/.test(v)?BAY_T[r.dt]===v:r.bayKey===v)});
+  var rng=window.HX&&HX.from?[hxMs(HX.from),hxMs(HX.to,1)]:null;if(rng){RMD.noDate=rows.filter(function(r){return !rmDateMs(r)}).length;rows=rows.filter(function(r){var t=rmDateMs(r);return t&&t>=rng[0]&&t<=rng[1]})}else RMD.noDate=0;
+  if(rng)v='RANGE';
   RMD.rows=rows;RMD.agg=v==='ALL'?RMD.allAgg:rmAggC(rows);
   RMD.byKtv=v==='ALL'?RMD.allKtv:rmGroupC(rows,function(r){return r.ktv});
   if(!RMD.allBay)RMD.allBay=RMD.byBay;RMD.byBay=v==='ALL'?RMD.allBay:rmGroupC(rows,function(r){return r.bayKey}).map(function(x){var o=(RMD.allBay||[]).filter(function(y){return y.key===x.key})[0]||{};x.name=o.name||x.key;x.leader=o.leader;x.qlcn=o.qlcn;return x});
   if(v!=='ALL'){var g={};rows.forEach(function(r){var k=r.nn||'(chưa ghi nguyên nhân)';g[k]=g[k]||{nn:k,tong:0,giu:0,mat:0,dang:0};g[k].tong++;if(r.bucket==='dungTiep')g[k].giu++;else if(r.bucket==='dangXuLy')g[k].dang++;else g[k].mat++});RMD.causes=Object.keys(g).map(function(k){return g[k]}).sort(function(a,b){return b.tong-a.tong})}else RMD.causes=RMD.allCauses;
-  RMD.scopeLabel=isFull()?viewName(v):RMD.scopeLabel0||RMD.scopeLabel;
+  RMD.scopeLabel=(isFull()?viewName(isFull()?VIEW:'ALL'):RMD.scopeLabel0||RMD.scopeLabel)+(rng?' · YCH phát sinh '+hxCur()+(RMD.noDate?' ('+RMD.noDate+' ca không có ngày YCH bị loại)':''):'');
   RMD.ktvList=Object.keys(rows.reduce(function(o,r){if(r.ktv)o[r.ktv]=1;return o},{})).sort()}
 
 /* ===================== V1.8: OS RM — Up ảnh & kết quả + Báo cáo OS có ảnh ===================== */
@@ -2301,7 +2308,7 @@ function nsTong(D){var T=D.target,me=D.me,test=pfTest('ns',D),rows=nsRows(D,NSTA
   return h}
 /* ---------------- KHTN — báo cáo số lượng ---------------- */
 var KSD=null,KSM='',KSV='w';
-function renderKhtnStat(){if(pnNeed(KSD,'getKhtnStat',[TOKEN,KSM],function(d){KSD=d}))return;var D=KSD,T=D.target,tw=D.weeks.filter(function(w){return w<=D.today}).slice(-1)[0];
+function renderKhtnStat(){if(HX&&!KSM)KSM=HX.to.slice(0,7);if(pnNeed(KSD,'getKhtnStat',[TOKEN,KSM],function(d){KSD=d;if(HX){var f=HX.from,t=HX.to;d.list.forEach(function(a){var n=0;Object.keys(a.d).forEach(function(k){if(k<f||k>t)delete a.d[k];else n+=a.d[k]});a.n=n})}}))return;var D=KSD,T=D.target,tw=D.weeks.filter(function(w){return w<=D.today}).slice(-1)[0];
   var L=D.list,tot=L.reduce(function(s,a){return s+a.n},0),wk=L.reduce(function(s,a){return s+(a.w[tw]||0)},0),ok=L.filter(function(a){return (a.w[tw]||0)>=T}).length,hot=L.reduce(function(s,a){return s+a.hot},0),td=L.reduce(function(s,a){return s+(a.d[D.today]||0)},0);
   var wl=function(w){var a=new Date(w+'T00:00:00'),b=new Date(a);b.setDate(a.getDate()+6);return a.getDate()+'/'+(a.getMonth()+1)+'–'+b.getDate()+'/'+(b.getMonth()+1)};
   var h='<div class="xbar" style="gap:8px"><select class="xsearch" style="max-width:170px" onchange="KSM=this.value;KSD=null;render()">'+D.months.map(function(m){return '<option value="'+m+'"'+(m===D.month?' selected':'')+'>Tháng '+m.split('-').reverse().join('/')+'</option>'}).join('')+'</select><div class="rtabs" style="margin:0">'+[['w','Theo tuần'],['d','Theo ngày']].map(function(x){return '<span class="'+(KSV===x[0]?'on':'')+'" onclick="KSV=\''+x[0]+'\';render()">'+x[1]+'</span>'}).join('')+'</div><button class="btn s" onclick="KSD=null;render()">⟳</button><button class="btn s" onclick="exportImg()">📷 Xuất ảnh</button></div>';
@@ -2468,6 +2475,37 @@ function renderRmSla(scope){RMPICK=[];var rows=RMD.rows,Y=rows.filter(function(r
   h+='<div class="rnote">% đúng hạn = Đúng hạn ÷ (Đúng hạn + Trễ hạn + Quá hạn chưa CN). Ca đang trong hạn chưa tính. TB thời gian CN = từ giờ tạo YCH đến KQ OS đầu tiên (web hoặc lần đầu Dataweb có kết quả).</div>'+rpF('Nguồn: cột "THỜI GIAN TẠO DÒNG (AUTO)" sheet DANH SÁCH RM · RM_OS · Dataweb');
   return h}
 
+/* ===================== V4.7 — Chọn lịch / kỳ dữ liệu (Công nợ · Rời mạng · T-8 · KHTN) ===================== */
+var HX=null,HXI=null,HXOPEN=false;
+function hxD(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function hxVN(s){if(!s)return '';var p=s.split('-');return p[2]+'/'+p[1]+'/'+p[0]}
+function hxGroup(){var g=null;try{navTree().forEach(function(f){(f[4]||[]).forEach(function(t){if(t[0]===TAB)g=f[0]})})}catch(e){}
+  if(TAB==='khtnbc')return 'khtn';return {bill:'bill',rmf:'rm',t8f:'t8'}[g]||null}
+function hxMs(s,end){var p=s.split('-');return new Date(+p[0],p[1]-1,+p[2],end?23:0,end?59:0,end?59:0).getTime()}
+function rmDateMs(r){if(r.sla&&r.sla.createdMs)return r.sla.createdMs;var m=String(r.ych||'').match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})/);if(!m)return 0;var y=m[3].length===2?2000+ +m[3]:+m[3];return new Date(y,m[2]-1,+m[1],12).getTime()}
+function hxPresets(){var n=new Date(),t=hxD(n),y=new Date(n);y.setDate(n.getDate()-1);var d7=new Date(n);d7.setDate(n.getDate()-6);
+  var mon=new Date(n);mon.setDate(n.getDate()-((n.getDay()+6)%7));var pmon=new Date(mon);pmon.setDate(mon.getDate()-7);var psun=new Date(mon);psun.setDate(mon.getDate()-1);
+  var m1=new Date(n.getFullYear(),n.getMonth(),1),pm1=new Date(n.getFullYear(),n.getMonth()-1,1),pmE=new Date(n.getFullYear(),n.getMonth(),0);
+  var L=[['rt','⚡ Tháng này · Realtime',null,null],['yd','Hôm qua',hxD(y),hxD(y)],['d7','7 ngày qua',hxD(d7),t],['wk','Tuần này',hxD(mon),t],['pw','Tuần trước',hxD(pmon),hxD(psun)]];
+  var pk=hxD(pm1).slice(0,7);if(HXI&&HXI.closes.indexOf(pk)>-1)L.push(['pm','Tháng trước (bản chốt)',hxD(pm1),hxD(pmE)]);return L}
+function hxSet(from,to,lab){if(!to){HX=null}else{var t=hxD(new Date());if(to>t)to=t;if(from&&from>to)from=to;HX={from:from||to.slice(0,8)+'01',to:to,label:lab||''}}
+  HXOPEN=false;try{sessionStorage.setItem('HX',HX?JSON.stringify(HX):'')}catch(e){}REP_HX_RELOAD()}
+function REP_HX_RELOAD(){RMD=null;PB=null;KSD=null;if(typeof T8D!=='undefined')T8D=null;if(typeof KVD!=='undefined')KVD=null;refresh(false)}
+function hxCur(){if(!HX){var n=new Date();return '01/'+('0'+(n.getMonth()+1)).slice(-2)+' → hôm nay · realtime'}return (HX.from===HX.to?hxVN(HX.to):hxVN(HX.from)+' → '+hxVN(HX.to))}
+function hxBar(){var g=hxGroup();if(!g)return '';if(!HXI){HXI={closes:[]};call('getHistInfo',[TOKEN],function(x){if(x&&x.ok){HXI=x;if(HXOPEN)render()}},function(){})}
+  var note={bill:'Công nợ: dựng lại % thu hồi TẠI ngày cuối của kỳ (bill có ngày TT sau ngày đó tính là chưa thu).',rm:'Rời mạng: chỉ tính ca YCH phát sinh TRONG kỳ (theo giờ tạo / ngày YCH) — đã xử lý & chưa xử lý.',t8:'T-8: dựng lại trạng thái thanh toán TẠI ngày cuối kỳ.',khtn:'KHTN: đếm số KH tiềm năng nhập TRONG kỳ.'}[g];
+  var on=!!HX,h='<div class="hxb'+(on?' on':'')+'"><div class="hxr"><span class="hxi">📅</span><div class="hxt"><b>Kỳ dữ liệu: '+hxCur()+'</b><small>'+(on?'🕘 Đang xem dữ liệu dựng lại · chỉ xem, không cập nhật / up ảnh được':'Mặc định: từ đầu tháng đến hôm nay, cập nhật realtime')+'</small></div>'+(on?'<button class="btn s" onclick="hxSet()">↺ Về Realtime</button>':'')+'<button class="btn s hxo" onclick="HXOPEN=!HXOPEN;render()">'+(HXOPEN?'Đóng ▲':'Chọn lịch ▼')+'</button></div>';
+  if(HXOPEN){var P=hxPresets(),t=hxD(new Date());
+    h+='<div class="hxp">'+P.map(function(p){var act=p[0]==='rt'?!HX:HX&&HX.from===p[2]&&HX.to===p[3];return '<span class="xchip'+(act?' on':'')+'" onclick="hxSet('+(p[2]?'\''+p[2]+'\',\''+p[3]+'\',\''+p[1]+'\'':'')+')">'+p[1]+'</span>'}).join('')+'</div>'+
+     '<div class="hxf"><label>Xem tại 1 ngày<input type="date" id="hxDay" max="'+t+'" value="'+(HX&&HX.from===HX.to?HX.to:'')+'"></label><button class="btn s" onclick="var v=hxDay.value;if(v)hxSet(v,v,\'Ngày \'+hxVN(v))">Xem ngày</button>'+
+     '<label>Từ<input type="date" id="hxFrom" max="'+t+'" value="'+(HX?HX.from:'')+'"></label><label>Đến<input type="date" id="hxTo" max="'+t+'" value="'+(HX?HX.to:'')+'"></label><button class="btn s" onclick="if(hxFrom.value&&hxTo.value)hxSet(hxFrom.value,hxTo.value,\'Tùy chọn\')">Áp dụng khoảng</button>'+
+     (HXI.closes&&HXI.closes.length?'<label>Tháng đã chốt<select id="hxMon" onchange="var m=this.value;if(m){var y=+m.slice(0,4),mo=+m.slice(5);var e=new Date(y,mo,0);hxSet(m+\'-01\',hxD(e),\'Tháng \'+mo+\'/\'+y)}"><option value="">— chọn —</option>'+HXI.closes.map(function(m){return '<option value="'+m+'">T'+m.slice(5)+'/'+m.slice(0,4)+'</option>'}).join('')+'</select></label>':'<span class="hxn">Chưa có tháng đã chốt (bản chốt đầu tiên: 11:00 ngày 01/01/2027 cho T12/2026)</span>')+'</div>'+
+     '<div class="hxn">'+note+' Các tháng trước dùng bản CHỐT cuối tháng; trong tháng hiện tại dựng lại được mọi ngày.</div>'}
+  return h+'</div>'}
+function hxInject(){if(!hxGroup()||!main)return;var x=main.querySelector('.hxb');if(x)x.remove();main.insertAdjacentHTML('afterbegin',hxBar())}
+try{var _hxs=sessionStorage.getItem('HX');if(_hxs)HX=JSON.parse(_hxs)}catch(e){}
+
+(function(){var _r=render;render=function(){var o=_r.apply(this,arguments);try{hxInject()}catch(e){}return o}})();
 </script>
 </body>
 </html>
